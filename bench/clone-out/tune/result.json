@@ -1,0 +1,86 @@
+{
+  "xvec_base": {
+    "ttfa_ms": 393.6,
+    "total_s": 2.244,
+    "chunks": 7,
+    "dur_s": 4.4,
+    "peak": 0.535,
+    "silence_pct": 20.0,
+    "ref": "long",
+    "append_silence": true,
+    "temperature": 0.9,
+    "chunk_size": 8
+  },
+  "icl_base": {
+    "ttfa_ms": 450.5,
+    "total_s": 4.999,
+    "chunks": 15,
+    "dur_s": 9.44,
+    "peak": 0.738,
+    "silence_pct": 66.9,
+    "ref": "long",
+    "append_silence": true,
+    "temperature": 0.9,
+    "chunk_size": 8
+  },
+  "icl_nosil": {
+    "ttfa_ms": 448.9,
+    "total_s": 4.673,
+    "chunks": 14,
+    "dur_s": 8.72,
+    "peak": 0.504,
+    "silence_pct": 56.9,
+    "ref": "long",
+    "append_silence": false,
+    "temperature": 0.9,
+    "chunk_size": 8
+  },
+  "icl_shortref": {
+    "ttfa_ms": 419.3,
+    "total_s": 1.872,
+    "chunks": 6,
+    "dur_s": 3.28,
+    "peak": 0.898,
+    "silence_pct": 7.8,
+    "ref": "short",
+    "append_silence": true,
+    "temperature": 0.9,
+    "chunk_size": 8
+  },
+  "icl_shortref_nosil": {
+    "ttfa_ms": 412.0,
+    "total_s": 1.875,
+    "chunks": 6,
+    "dur_s": 3.44,
+    "peak": 0.711,
+    "silence_pct": 4.0,
+    "ref": "short",
+    "append_silence": false,
+    "temperature": 0.9,
+    "chunk_size": 8
+  },
+  "icl_temp07": {
+    "ttfa_ms": 480.2,
+    "total_s": 6.547,
+    "chunks": 20,
+    "dur_s": 12.56,
+    "peak": 0.742,
+    "silence_pct": 70.6,
+    "ref": "long",
+    "append_silence": true,
+    "temperature": 0.7,
+    "chunk_size": 8
+  },
+  "icl_chunk4": {
+    "ttfa_ms": 314.1,
+    "total_s": 2.912,
+    "chunks": 14,
+    "dur_s": 4.4,
+    "peak": 0.664,
+    "silence_pct": 25.6,
+    "ref": "long",
+    "append_silence": true,
+    "temperature": 0.9,
+    "chunk_size": 4
+  }
+}
