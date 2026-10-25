@@ -1,0 +1,96 @@
+{
+  "model": "./models/qwen-0.6b-base",
+  "ref": "bench/out/fast_nostream_aiden.wav",
+  "ref_text": "Hello. This is a speed benchmark test.",
+  "chunk_size": 8,
+  "max_seq_len": 2048,
+  "load_s": 48.2,
+  "after_load": {
+    "alloc_mb": 2070.4,
+    "peak_mb": 2070.4,
+    "reserved_mb": 2200.0
+  },
+  "warmup_s": 3.0,
+  "after_warmup": {
+    "alloc_mb": 2335.9,
+    "peak_mb": 2351.9,
+    "reserved_mb": 2414.0
+  },
+  "xvec_short_run1": {
+    "ttfa_ms": 21814.8,
+    "total_s": 23.099,
+    "audio_s": 2.96,
+    "rtf_wall": 7.804,
+    "chunks": 5,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2445.1,
+      "reserved_mb": 2602.0
+    }
+  },
+  "xvec_short_run2": {
+    "ttfa_ms": 395.8,
+    "total_s": 1.494,
+    "audio_s": 2.8,
+    "rtf_wall": 0.533,
+    "chunks": 5,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2445.1,
+      "reserved_mb": 2602.0
+    }
+  },
+  "icl_short_run1": {
+    "ttfa_ms": 539.4,
+    "total_s": 1.986,
+    "audio_s": 3.2,
+    "rtf_wall": 0.621,
+    "chunks": 5,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2569.7,
+      "reserved_mb": 2834.0
+    }
+  },
+  "icl_short_run2": {
+    "ttfa_ms": 417.2,
+    "total_s": 1.654,
+    "audio_s": 2.88,
+    "rtf_wall": 0.574,
+    "chunks": 5,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2569.7,
+      "reserved_mb": 2834.0
+    }
+  },
+  "xvec_long": {
+    "ttfa_ms": 399.5,
+    "total_s": 18.959,
+    "audio_s": 38.48,
+    "rtf_wall": 0.493,
+    "chunks": 61,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2448.7,
+      "reserved_mb": 2834.0
+    }
+  },
+  "icl_long": {
+    "ttfa_ms": 441.8,
+    "total_s": 19.044,
+    "audio_s": 39.28,
+    "rtf_wall": 0.485,
+    "chunks": 62,
+    "vram": {
+      "alloc_mb": 2367.9,
+      "peak_mb": 2569.9,
+      "reserved_mb": 2834.0
+    }
+  },
+  "final": {
+    "alloc_mb": 2367.9,
+    "peak_mb": 2569.9,
+    "reserved_mb": 2834.0
+  }
+}

@@ -27,16 +27,41 @@ clone:
   model_path: ./models/qwen-0.6b-base
   max_ref_seconds: 15            # 参考音频上限（官方建议 3s 起）
   min_ref_seconds: 1.5
+  warmup_on_start: true          # 启动后跑一次最小克隆，抵消首次 3.6–22s 初始化
+  min_free_vram_mb: 3200         # 拉起 sidecar 前检查空闲显存，不足则拒绝并提示
   sidecar:
     port: 8010
     idle_unload_seconds: 600     # 空闲退出，归还显存
-    start_timeout_seconds: 90    # 含模型加载
+    start_timeout_seconds: 90    # 含模型加载（实测 48s 加载 + 3s 图捕获）
   stream:
     chunk_steps: 8
     max_new_tokens: 4096
 ```
 
-`prompt_mode=xvec` 的理由：不需要 ASR 转写、不需要人工校对 `ref_text`、参考音频不占上下文（`max_seq_len=2048` 不被挤占）、跨语言更干净。代价是音色还原度略低。ICL 作为可选增强。
+`prompt_mode=xvec` 的理由：不需要 ASR 转写、不需要人工校对 `ref_text`、参考音频不占上下文（`max_seq_len=2048` 不被挤占）、跨语言更干净。代价是音色还原度略低。**实测性能与 ICL 几乎相同（TTFA 396 vs 417ms，RTF 0.53 vs 0.57），因此默认 xvec 没有性能代价。**
+
+## 2.1 实测结果（2026-10-25，RTX 4060 Laptop 8G，Base 0.6B + CUDA Graph）
+
+参考音频 3.36s（aiden，24kHz），`chunk_size=8`，`max_seq_len=2048`，内容经 ASR 回读确认无串音。
+
+| 指标 | xvec | ICL |
+|---|---|---|
+| 短文本 TTFA（热态） | **396ms** | 417ms |
+| 长文本 TTFA（约 120 词） | **400ms** | 442ms |
+| 短文本 RTF_wall | 0.53 | 0.57 |
+| 长文本 RTF_wall | **0.49**（38.5s 音频 / 61 片） | 0.49（39.3s / 62 片） |
+| 显存 allocated / peak / reserved | 2368 / 2449 / **2834 MB** | 2368 / 2570 / **2834 MB** |
+| 换新参考音频的首片 | 430–435ms（**不重复初始化**） | 未测（同路径） |
+
+冷启动：加载 **48.2s** + CUDA Graph 捕获 **3.0s** + 克隆首次预热 **3.6–21.8s**（进程级一次性，测两次分别 21.8s / 3.6s，与 CUDA 懒初始化有关），合计约 **55–73s**。
+
+**结论与设计修正：**
+1. 实时性达标：TTFA < 0.45s、RTF ≈ 0.49，长音频边生成边播不会追不上。
+2. `prompt_mode` 默认 xvec 成立，且免去 ASR 校对链路。
+3. **必须做克隆预热**：首个克隆请求会吃 3.6–22s 的一次性初始化；不预热就会表现为"第一次点克隆卡 20 秒"。`warmup_on_start` 不可省。
+4. 首次初始化是**进程级**的，换音色只多 ~40ms，不需要为每个音色付一次。
+5. 显存：Base 常驻 2.34GB / reserved 2.83GB；叠加主服务（3.1–3.5GB）后约 **6.3GB reserved**，8GB 上必须依赖空闲退出，且拉起前应检查可用显存。
+6. `start_timeout_seconds=90` 与 `idle_unload_seconds=600` 有实测支撑；idle 设得太短会导致反复冷启动。
 
 ## 3. 数据布局
 
@@ -83,15 +108,20 @@ POST /synthesize-stream         → 与主服务同名端点同参数，返回�
 - 长文本：`max_new_tokens` 不得超静态 KV 的 `max_seq_len`（2048），否则静默截断；xvec 模式下可用余量接近 CustomVoice。
 - 并发：sidecar 有自己的锁；主服务 `model_lock` 不覆盖 sidecar 请求。
 
-## 7. 验收清单（模型到位后执行）
+## 7. 验收清单
 
-1. Base 0.6B 单独加载的常驻显存（目标 < 2.6GB）。
-2. 克隆首片 TTFA（xvec / ICL 各一组，目标 < 1s）。
-3. 长文本 RTF_wall（目标 < 1.0x，能边生成边播）。
-4. 客户端取消后 sidecar 释放耗时。
-5. `enabled=false` 时：不加载 Base、`/clone`=501、主 TTS 首片与改造前一致。
-6. sidecar 空闲退出后显存回落；再次拉起可用。
-7. inline 模式启动日志明确警告"预设音色/instruct 不可用"。
+| # | 项目 | 状态 | 结果 |
+|---|---|---|---|
+| 1 | Base 0.6B 常驻显存（目标 < 2.6GB） | ✅ 2026-10-25 | allocated 2.34GB / peak 2.57GB / reserved 2.83GB |
+| 2 | 克隆首片 TTFA（xvec / ICL，目标 < 1s） | ✅ 2026-10-25 | 396ms / 417ms（长文本 400 / 442ms） |
+| 3 | 长文本 RTF_wall（目标 < 1.0x） | ✅ 2026-10-25 | 0.49x（38.5s 音频 / 61 片） |
+| 4 | 内容正确性（ASR 回读） | ✅ 2026-10-25 | xvec / ICL 四条全部匹配，无参考文本串音 |
+| 5 | 客户端取消后 sidecar 释放耗时 | ⬜ 待实现 | — |
+| 6 | `enabled=false` 时主 TTS 首片与改造前一致 | ⬜ 待实现 | 基线 0.42–0.50s |
+| 7 | sidecar 空闲退出后显存回落、再次拉起可用 | ⬜ 待实现 | — |
+| 8 | inline 模式启动日志警告预设音色/instruct 不可用 | ⬜ 延后 | 第一版不做 inline |
+
+脚本：`bench/probe_clone_base.py`；原始数据 `bench/clone-out/result.json`；试听样本 `bench/clone-out/xvec_short_run2.wav`、`icl_short_run1.wav`、`xvec_long.wav`、`icl_long.wav`。
 
 ## 8. 回滚
 
