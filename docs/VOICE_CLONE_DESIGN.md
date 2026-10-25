@@ -95,7 +95,7 @@ POST /synthesize-stream         → 与主服务同名端点同参数，返回�
 
 ## 8. 回滚
 
-- 代码恢复点：git tag `pre-voice-clone-20261025`（commit `dbde730`）。
+- 代码恢复点：git tag `pre-voice-clone-20261025`（打在本设计文档之前的最后一次提交；设计文档本身不影响代码）。
 - 备份位置：`D:\DevVmEnv\conda-backups\memory-tts\20261025-204419\`
   （`environment.yml` / `pip-freeze.txt` / `conda-list.txt` / `*.bundle` / `*-src-*.zip`）。
 - 配置回滚：`clone.enabled: false` 即恢复原路径，无需改代码。
