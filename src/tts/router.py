@@ -39,9 +39,42 @@ class TTSStreamPcmRequest(BaseModel):
     # 保证同一文本每次点击生成出完全相同的音频（可复现，无需缓存）。
     seed: int | None = None
 
+
+class VoicePatch(BaseModel):
+    name: str | None = None
+    transcript: str | None = None
+    language: str | None = None
+
+
+def _clone_mgr(request: Request):
+    return getattr(request.app.state, "clone_manager", None)
+
+
 def _cleanup(path: str):
     try: os.remove(path)
     except OSError: pass
+
+
+async def _transcribe_reference(request: Request, raw: bytes, language: str) -> str:
+    """用现有 Faster-Whisper 自动转写参考音频（ICL 需要逐字文本）。"""
+    lang_map = {"Chinese": "zh", "English": "en", "Japanese": "ja", "Korean": "ko"}
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tf:
+            tf.write(raw)
+            tmp = tf.name
+        asr = getattr(request.app.state, "asr_model", None)
+        if asr is None:
+            return ""
+        res = await asyncio.to_thread(
+            asr.transcribe, tmp, lang_map.get(language, ""), "transcribe", 5, False)
+        return (res.get("text") or "").strip()
+    except Exception as e:  # noqa: BLE001
+        _logger.warning(f"参考音频自动转写失败: {e}")
+        return ""
+    finally:
+        if tmp:
+            _cleanup(tmp)
 
 def _save_wav(wav_data, sr, prefix="tts"):
     """保存音频到临时文件并返回路径和文件名"""
@@ -67,6 +100,11 @@ async def synthesize(request: Request, req: TTSRequest):
         raise HTTPException(status_code=400, detail="text is required")
     if req.output_format.lower() != "wav":
         raise HTTPException(status_code=400, detail="Only wav output is supported currently.")
+    mgr = _clone_mgr(request)
+    if mgr is not None and mgr.is_cloned_voice(req.voice):
+        raise HTTPException(
+            status_code=400,
+            detail="克隆音色目前仅支持 /api/v1/tts/synthesize-stream（流式 PCM）")
     try:
         async with request.app.state.model_lock:
             wavs, sr, meta = request.app.state.model.generate(
@@ -105,6 +143,60 @@ async def synthesize(request: Request, req: TTSRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+async def _proxy_clone_stream(mgr, req: TTSStreamPcmRequest) -> StreamingResponse:
+    """把克隆合成代理到 sidecar，并保持逐块转发（不缓冲整段）。
+
+    先把第一片取出来，才能把真实首片耗时写进响应头；首片之前 sidecar 可能
+    正在冷启动（加载 Base 约 21–48s），这段时间客户端会等待。
+    """
+    payload = {
+        "text": req.text,
+        "voice_id": req.voice,
+        "language": req.language,
+        "chunk_steps": req.chunk_steps,
+        "max_new_tokens": req.max_new_tokens,
+    }
+    stats: dict = {}
+    agen = mgr.proxy_stream(payload, stats)
+    try:
+        first = await anext(agen)
+    except Exception as e:  # noqa: BLE001
+        try:
+            await agen.aclose()
+        except Exception:  # noqa: BLE001
+            pass
+        raise HTTPException(status_code=503, detail=f"克隆合成不可用: {e}")
+
+    async def body():
+        try:
+            yield first
+            async for chunk in agen:
+                yield chunk
+        finally:
+            try:
+                await agen.aclose()
+            except Exception:  # noqa: BLE001
+                pass
+
+    sr = stats.get("sample_rate", 24000)
+    ttfa = stats.get("ttfa_ms", 0.0)
+    _logger.info(f"克隆流式首片: voice={req.voice} ttfa={ttfa:.0f}ms")
+    return StreamingResponse(
+        body(),
+        media_type=f"audio/L16;rate={sr};channels=1",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "X-Audio-Sample-Rate": str(sr),
+            "X-Audio-Channels": "1",
+            "X-Audio-Bits": "16",
+            "X-Audio-Format": "pcm_s16le",
+            "X-TTS-TTFA-Ms": f"{ttfa:.0f}",
+            "X-Clone-Voice": req.voice,
+        },
+    )
+
+
 @router.post("/synthesize-stream")
 async def synthesize_stream_pcm(request: Request, req: TTSStreamPcmRequest):
     """
@@ -131,6 +223,11 @@ async def synthesize_stream_pcm(request: Request, req: TTSStreamPcmRequest):
     text = (req.text or "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="text is required")
+
+    # ── 克隆音色：转交 sidecar（主服务不持有 Base 模型）──
+    mgr = _clone_mgr(request)
+    if mgr is not None and mgr.is_cloned_voice(req.voice):
+        return await _proxy_clone_stream(mgr, req)
 
     cfg = getattr(request.app.state, "tts_config", None)
     chunk_steps = req.chunk_steps or (cfg.stream_chunk_steps if cfg else 8)
@@ -264,7 +361,7 @@ async def synthesize_stream_pcm(request: Request, req: TTSStreamPcmRequest):
     )
 
 @router.get("/voices")
-async def get_voices():
+async def get_voices(request: Request):
     # 与模型 README 官方音色清单一致（推荐使用音色母语生成最佳质量）
     voices = [
         {"id": "ryan", "name": "Ryan", "gender": "Male", "language": "English", "desc": "富有节奏感的动感男声", "type": "preset", "native": "English"},
@@ -277,18 +374,111 @@ async def get_voices():
         {"id": "ono_anna", "name": "Ono_Anna", "gender": "Female", "language": "Japanese", "desc": "活泼的日本女性声音", "type": "preset", "native": "Japanese"},
         {"id": "sohee", "name": "Sohee", "gender": "Female", "language": "Korean", "desc": "温暖的韩国女性声音", "type": "preset", "native": "Korean"},
     ]
-    voice_dir = Path("voices")
-    if voice_dir.exists():
-        for f in sorted(voice_dir.glob("*.json")):
-            voices.append({"id": f.stem, "name": f.stem, "type": "cloned"})
+    # 克隆音色只在显式启用时出现；enabled=false 时列表与改造前完全一致
+    mgr = _clone_mgr(request)
+    if mgr is not None and mgr.enabled:
+        for m in mgr.registry.list():
+            voices.append({
+                "id": m["id"],
+                "name": m.get("name") or m["id"],
+                "gender": None,
+                "language": m.get("language"),
+                "desc": "克隆音色",
+                "type": "cloned",
+                "promptMode": m.get("prompt_mode"),
+                "refDuration": m.get("ref_duration"),
+                "status": m.get("status"),
+            })
     return {"voices": voices}
 
+
 @router.post("/clone")
-async def clone_voice(reference_audio: UploadFile = File(...), transcript: str = Form(""), voice_name: str = Form("")):
-    if not voice_name:
-        raise HTTPException(status_code=400, detail="voice_name is required")
-    voice_dir = Path("voices")
-    voice_dir.mkdir(parents=True, exist_ok=True)
-    voice_id = f"cloned_{uuid.uuid4().hex[:8]}"
-    (voice_dir / f"{voice_id}.json").write_text(str({"name": voice_name, "transcript": transcript}))
-    return {"voice_id": voice_id, "message": "Voice cloned successfully (simulated)"}
+async def clone_voice(
+    request: Request,
+    reference_audio: UploadFile = File(...),
+    transcript: str = Form(""),
+    voice_name: str = Form(""),
+    language: str = Form(""),
+    prompt_mode: str = Form(""),
+):
+    """登记一个克隆音色：校验参考音频 → 落盘 → （ICL 时）自动转写。
+
+    真正的 prompt 构建与推理在 sidecar 进程里按需完成，这里不加载 Base 模型。
+    """
+    mgr = _clone_mgr(request)
+    if mgr is None or not mgr.enabled:
+        raise HTTPException(
+            status_code=501,
+            detail="音色克隆未启用（config/tts.yaml 的 tts.clone.enabled=false）")
+
+    raw = await reference_audio.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="reference_audio is empty")
+    if len(raw) > 30 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="参考音频过大（上限 30MB）")
+
+    cfg = mgr.cfg
+    mode = (prompt_mode or cfg.prompt_mode).strip().lower()
+    if mode not in ("icl", "xvec"):
+        raise HTTPException(status_code=400, detail="prompt_mode 仅支持 icl / xvec")
+    lang = (language or "Chinese").strip()
+    txt = (transcript or "").strip()
+
+    # ICL 需要与音频逐字对应的文本；缺失时用现有 ASR 自动转写（可在管理页再修正）
+    if mode == "icl" and not txt:
+        txt = await _transcribe_reference(request, raw, lang)
+        if not txt:
+            raise HTTPException(
+                status_code=400,
+                detail="ICL 模式需要参考文本，自动转写失败；请手动提供 transcript 或改用 prompt_mode=xvec")
+
+    try:
+        meta = await asyncio.to_thread(
+            mgr.registry.create, raw,
+            name=voice_name, language=lang, prompt_mode=mode, transcript=txt,
+            model=cfg.model_path,
+            min_s=cfg.min_ref_seconds, max_s=cfg.max_ref_seconds,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:  # noqa: BLE001
+        _logger.error(f"登记克隆音色失败: {e}")
+        raise HTTPException(status_code=500, detail=f"登记克隆音色失败: {e}")
+
+    tip = None
+    if mode == "icl":
+        tip = "已自动转写参考文本，如读音不准请在管理页修正 transcript（会影响克隆还原度）"
+    return {**meta, "tip": tip}
+
+
+@router.delete("/voices/{voice_id}")
+async def delete_cloned_voice(request: Request, voice_id: str):
+    mgr = _clone_mgr(request)
+    if mgr is None or not mgr.enabled:
+        raise HTTPException(status_code=501, detail="音色克隆未启用")
+    try:
+        mgr.registry.delete(voice_id)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"音色不存在: {voice_id}")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    await mgr.invalidate(voice_id)
+    return {"deleted": voice_id}
+
+
+@router.patch("/voices/{voice_id}")
+async def update_cloned_voice(request: Request, voice_id: str, patch: VoicePatch):
+    mgr = _clone_mgr(request)
+    if mgr is None or not mgr.enabled:
+        raise HTTPException(status_code=501, detail="音色克隆未启用")
+    try:
+        meta = await asyncio.to_thread(
+            mgr.registry.update, voice_id,
+            name=patch.name, transcript=patch.transcript, language=patch.language)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"音色不存在: {voice_id}")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if patch.transcript is not None:
+        await mgr.invalidate(voice_id)
+    return meta

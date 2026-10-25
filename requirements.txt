@@ -8,6 +8,7 @@ fastapi
 uvicorn
 starlette
 pydantic
+httpx
 
 # ── 音频处理 ──
 soundfile

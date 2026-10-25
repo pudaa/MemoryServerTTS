@@ -49,6 +49,15 @@
 - **约束**：克隆音色的 `instruct` 请求必须**显式降级并提示**，不得静默丢弃；克隆 prompt 落盘必须与模型版本、ICL/xvec 模式、参考音频 hash 绑定（参照 D1 的版本化思路）。
 - **未决（2026-10-25）**：8GB 上 Base 与 CustomVoice 是否同进程常驻，必须实测显存后再定；在结论出来之前不得把双模型常驻写进配置默认值。
 
+#### M3.1 第一版实现约束（sidecar，2026-10-25）
+
+- **只支持 `mode=sidecar`**：主进程**不得**加载 Base 模型；`inline` 未实现。
+- **`enabled=false` 必须零副作用**：不加载模型、不启动进程、不创建 `voices/`、`/clone` 返回 501、`/voices` 仍为 9 个预设。
+- **拉起前检查显存**（`min_free_vram_mb`）：不足返回 503，不得硬上导致 OOM。
+- **prompt 只在 sidecar 内存缓存**（第一版不落盘 `prompt.pt`）；`transcript` 修改或音色删除后必须调 `/invalidate` 让缓存失效。
+- **克隆音色只走 `/synthesize-stream`**：`/synthesize` 返回 400，避免整段生成拖长首字延迟。
+- **空闲退出**：sidecar 超过 `idle_unload_seconds` 无请求必须自行退出并归还显存；主服务不主动常驻它。
+
 ### M4. 短文本失败的根因是语音码 EOS 缺失
 
 - **内容**：模型停止依赖输出 `codec_eos_token_id`；短文本失败时 EOS 不出现，生成会跑满 `max_new_tokens`。因此**单词语音解码必须限制** `max_new_tokens`（默认 512）并提高 `repetition_penalty`（默认 1.2），禁止回退到 `generation_config.json` 的 8192。

@@ -17,7 +17,7 @@
    - [4.3 获取音色列表](#43-获取音色列表)
    - [4.4 单词语音校验闭环](#44-单词语音校验闭环)
    - [4.5 词库缓存（听写场景）](#45-词库缓存听写场景)
-   - [4.6 音色克隆（占位实现）](#46-音色克隆占位实现尚未生效)
+   - [4.6 音色克隆（可选能力）](#46-音色克隆可选能力默认关闭)
 5. [ASR 语音识别](#5-asr-语音识别)
    - [5.1 转录音频](#51-转录音频)
    - [5.2 获取支持的 ASR 模型](#52-获取支持的-asr-模型)
@@ -136,7 +136,7 @@ docker run -d -p 8000:8000 --gpus all memory-tts
 | `GET` | `/api/v1/tts/voices` | 获取所有可用音色 |
 | `POST` | `/api/v1/tts/synthesize` | 文本合成语音（返回 WAV 文件） |
 | `POST` | `/api/v1/tts/synthesize-stream` | 🔥 流式合成（裸 PCM 音频流，首片 ~0.5s） |
-| `POST` | `/api/v1/tts/clone` | 音色克隆（当前为模拟实现） |
+| `POST` | `/api/v1/tts/clone` | 登记克隆音色（默认关闭，未启用返回 501） |
 | `GET` | `/api/v1/dictation/audio` | 🔥 听写单词音频（缓存感知，命中即回） |
 | `GET` | `/api/v1/dictation/words` | 词库缓存条目列表（管理员） |
 | `POST` | `/api/v1/dictation/words/{key}/regenerate` | 强制重新生成词条（管理员） |
@@ -498,9 +498,9 @@ try (Response resp = client.newCall(req).execute()) {
 
 > **重要**：音色 ID 不区分大小写（模型侧自动归一）。官方建议使用音色**母语**生成以获得最佳质量；`voice` 留空时服务端会按 `language` 自动匹配母语音色（English→aiden、Chinese→vivian、Japanese→ono_anna、Korean→sohee）。
 
-如果 `voices/` 目录下存在自定义音色 JSON 文件，也会一并返回，`type` 为 `"cloned"`。
+如果克隆能力已启用，`GET /voices` 会追加 `type:"cloned"` 的音色（来自 `voices/<id>/meta.json`）。
 
-> ⚠️ **这只是目录扫描结果**：当前合成路径**不识别** `type:"cloned"` 的 id，传入会当作内置 speaker 处理。真正的克隆实现见 4.6 与 `CONSTRAINTS.md` M3。
+> `clone.enabled=false` 时列表与改造前完全一致（仅 9 个预设）。克隆音色的合成只支持 `/synthesize-stream`，详见 4.6。
 
 #### SpringBoot 调用示例
 
@@ -625,32 +625,90 @@ python -m src.dictation.pregenerate --file words.csv --best-of 5
 
 ---
 
-### 4.6 音色克隆（占位实现，尚未生效）
+### 4.6 音色克隆（可选能力，默认关闭）
+
+> **默认 `tts.clone.enabled=false`**：`POST /clone` 返回 **501**，`GET /voices` 不含克隆音色，不加载 Base 模型、不创建 `voices/` 目录，主 TTS 路径完全不受影响。
+>
+> 启用后由**独立 sidecar 进程**提供推理（主服务不持有 Base 模型）。首次克隆请求会拉起 sidecar，冷启动约 20–60s（加载 Base + CUDA Graph），之后热态首片约 0.5–0.9s。设计与实测见 [VOICE_CLONE_DESIGN.md](VOICE_CLONE_DESIGN.md)。
+
+#### 启用
+
+```yaml
+# config/tts.yaml
+tts:
+  clone:
+    enabled: true
+    prompt_mode: icl      # icl（默认，需参考文本）| xvec（免文本，较平缓）
+```
+
+模型需提前下载到 `./models/qwen-0.6b-base`（`Qwen/Qwen3-TTS-12Hz-0.6B-Base`）。CustomVoice 模型无法克隆。
+
+#### 登记音色
 
 `POST /api/v1/tts/clone`
-
-> **注意（2026-10-25 核实）**：当前音色克隆是**占位实现**——只把表单字段以 `str(dict)` 形式写进 `voices/cloned_xxx.json`（不是合法 JSON），**不读取参考音频内容、不调用模型**；返回的 `voice_id` 也不能用于 `/synthesize`。
->
-> 真实实现必须加载 `Qwen3-TTS-12Hz-0.6B-Base`（CustomVoice 无法克隆），用 `create_voice_clone_prompt()` 预计算并持久化 prompt。能力边界与约束见 `CONSTRAINTS.md` M3。`GET /tts/voices` 会把 `voices/*.json` 标记为 `type:"cloned"`，但那只是目录扫描，合成路径并不识别。
-
-#### 请求
 
 - **Content-Type**: `multipart/form-data`
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `reference_audio` | File | ✅ | 参考音频文件（用于克隆音色） |
-| `transcript` | string | ❌ | 音频对应的文本转录 |
-| `voice_name` | string | ✅ | 自定义音色名称 |
+| `reference_audio` | File | ✅ | 参考音频（wav/mp3/flac/m4a），建议 5–6 秒、单人、一两句完整话 |
+| `voice_name` | string | ❌ | 音色名称，缺省用 voice_id |
+| `transcript` | string | ❌ | 参考音频的**逐字文本**。ICL 模式下缺省时自动用 Faster-Whisper 转写 |
+| `language` | string | ❌ | 默认 `Chinese` |
+| `prompt_mode` | string | ❌ | `icl` \| `xvec`，缺省取配置 |
 
-#### 响应
+**约束**：音频时长 1.5–15s、有效语音占比 ≥20%、不可几乎无声。不符合返回 400。
 
 ```json
 {
-  "voice_id": "cloned_a1b2c3d4",
-  "message": "Voice cloned successfully (simulated)"
+  "id": "cloned_a1b2c3d4",
+  "name": "教师音色",
+  "language": "Chinese",
+  "prompt_mode": "icl",
+  "transcript": "好，我们再来看一下第三个叫教育的隐喻……",
+  "ref_duration": 5.9,
+  "status": "ready",
+  "tip": "已自动转写参考文本，如读音不准请在管理页修正 transcript"
 }
 ```
+
+> ICL 的 `transcript` 必须与音频**逐字对应**。Whisper 对专业术语可能转错（例如把「隐喻」转成「演育」），建议在管理页核对后再用于正式合成。
+
+#### 修改 / 删除
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| `PATCH` | `/api/v1/tts/voices/{voice_id}` | 改 `name` / `transcript` / `language`；改 transcript 后 sidecar 的 prompt 缓存自动失效 |
+| `DELETE` | `/api/v1/tts/voices/{voice_id}` | 删除音色目录与缓存 |
+
+#### 用克隆音色合成
+
+```json
+POST /api/v1/tts/synthesize-stream
+{
+  "text": "同学们好，今天我们来学习教育学的基本概念。",
+  "voice": "cloned_a1b2c3d4",
+  "language": "Chinese"
+}
+```
+
+- 返回与普通流式合成一致的裸 PCM（int16LE / 24kHz / 单声道），逐块转发，不缓冲整段；
+- 响应头额外带 `X-Clone-Voice`；`X-TTS-TTFA-Ms` 为 sidecar 内部首片耗时（不含冷启动）；
+- 克隆音色**仅支持** `/synthesize-stream`，调用 `/synthesize` 会返回 400；
+- Base 不支持 `instruct`，克隆音色的 `instructions` 会被忽略。
+
+```bash
+curl -X POST http://localhost:8000/api/v1/tts/synthesize-stream \
+  -H "Content-Type: application/json" \
+  -d '{"text":"同学们好","voice":"cloned_a1b2c3d4","language":"Chinese"}' \
+  --output clone.pcm
+```
+
+#### 资源与降级
+
+- 拉起 sidecar 前检查空闲显存（`tts.clone.min_free_vram_mb`，默认 3200MB），不足返回 503 而不是 OOM；
+- sidecar 空闲 `idle_unload_seconds`（默认 600s）后自动退出并归还显存；
+- sidecar 崩溃不影响主服务的合成 / ASR / OCR。
 
 ---
 

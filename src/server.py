@@ -21,6 +21,8 @@ from src.pronunciation.phoneme_evaluator import PhonemeEvaluator
 from src.ocr.engine import OCREngine
 from src.ocr.config import OCRConfig
 from src.tts.config import TTSConfig
+from src.clone.config import CloneConfig
+from src.clone.manager import CloneManager
 from src.common.logging import get_logger
 
 _server_logger = get_logger("SERVER")
@@ -69,8 +71,25 @@ async def startup_event():
     app.state.ocr_config = OCRConfig()
     app.state.ocr_engine = OCREngine(config=app.state.ocr_config)
     app.state.ocr_engine.load()
+    # 音色克隆：默认关闭。这里只创建管理器，不加载 Base 模型、不启动 sidecar。
+    app.state.clone_config = CloneConfig()
+    app.state.clone_manager = CloneManager(app.state.clone_config)
+    if app.state.clone_config.enabled:
+        _server_logger.info(
+            f"音色克隆已启用: mode={app.state.clone_config.mode} "
+            f"sidecar_port={app.state.clone_config.sidecar_port} "
+            f"(Base 模型按需加载)")
+    else:
+        _server_logger.info("音色克隆未启用（tts.clone.enabled=false），/tts/clone 将返回 501")
     # 事件循环卡顿监测（见 _event_loop_lag_monitor 说明）
     app.state.lag_task = asyncio.create_task(_event_loop_lag_monitor())
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    mgr = getattr(app.state, "clone_manager", None)
+    if mgr is not None:
+        await mgr.stop()
 
 
 # ── 健康检查 ──
