@@ -50,6 +50,16 @@ def _clone_mgr(request: Request):
     return getattr(request.app.state, "clone_manager", None)
 
 
+def _service_enabled(request: Request, name: str) -> bool:
+    svc = getattr(request.app.state, "services", None)
+    return True if svc is None else svc.enabled(name)
+
+
+_TTS_DISABLED_DETAIL = (
+    "TTS(CustomVoice) 暂时未启用（config/services.yaml 的 services.tts=false）；"
+    "克隆音色不受影响，仍可用 /api/v1/tts/synthesize-stream")
+
+
 def _cleanup(path: str):
     try: os.remove(path)
     except OSError: pass
@@ -105,6 +115,8 @@ async def synthesize(request: Request, req: TTSRequest):
         raise HTTPException(
             status_code=400,
             detail="克隆音色目前仅支持 /api/v1/tts/synthesize-stream（流式 PCM）")
+    if not _service_enabled(request, "tts"):
+        raise HTTPException(status_code=503, detail=_TTS_DISABLED_DETAIL)
     try:
         async with request.app.state.model_lock:
             wavs, sr, meta = request.app.state.model.generate(
@@ -228,6 +240,9 @@ async def synthesize_stream_pcm(request: Request, req: TTSStreamPcmRequest):
     mgr = _clone_mgr(request)
     if mgr is not None and mgr.is_cloned_voice(req.voice):
         return await _proxy_clone_stream(mgr, req)
+
+    if not _service_enabled(request, "tts"):
+        raise HTTPException(status_code=503, detail=_TTS_DISABLED_DETAIL)
 
     cfg = getattr(request.app.state, "tts_config", None)
     chunk_steps = req.chunk_steps or (cfg.stream_chunk_steps if cfg else 8)
@@ -386,6 +401,7 @@ async def get_voices(request: Request):
                 "desc": "克隆音色",
                 "type": "cloned",
                 "promptMode": m.get("prompt_mode"),
+                "transcript": m.get("transcript"),
                 "refDuration": m.get("ref_duration"),
                 "status": m.get("status"),
             })
@@ -449,6 +465,21 @@ async def clone_voice(
     if mode == "icl":
         tip = "已自动转写参考文本，如读音不准请在管理页修正 transcript（会影响克隆还原度）"
     return {**meta, "tip": tip}
+
+
+@router.get("/voices/{voice_id}/reference")
+async def get_voice_reference(request: Request, voice_id: str):
+    """试听克隆音色的参考音频（管理页用）。"""
+    mgr = _clone_mgr(request)
+    if mgr is None or not mgr.enabled:
+        raise HTTPException(status_code=501, detail="音色克隆未启用")
+    try:
+        path = mgr.registry.ref_path(voice_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"音色不存在: {voice_id}")
+    return FileResponse(path, media_type="audio/wav", filename=f"{voice_id}.wav")
 
 
 @router.delete("/voices/{voice_id}")

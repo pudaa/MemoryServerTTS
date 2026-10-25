@@ -135,6 +135,24 @@
 
 - 词库预生成首选 `python -m src.dictation.pregenerate`（独立进程，不占在线 GPU/锁）；管理页批量预生成仅用于小批量（几十词以内）。
 
+## S 服务级开关
+
+### S1. `services.yaml` 只用于腾显存，不是功能开关
+
+- **内容**：`config/services.yaml` 的 `tts/asr/pronunciation/ocr/dictation` 默认全部 `true`。这是给测试/演示临时腾显存用的，**生产环境不得关闭**——它们是项目的核心服务。
+- **怎么做**：关闭后启动不加载对应模型；接口返回 503，body 含 `service` / `enabled=false`。
+
+### S2. 关闭必须"不加载 + 明确 503"，不能半加载
+
+- **内容**：`services.x=false` 时不仅接口要拦，模型也不得加载（否则省显存的目的落空）。
+- **怎么做**：`src/server.py` 启动阶段按开关条件实例化；`asr/ocr/pronunciation/dictation` 由中间件拦截，TTS 在路由内部判断。
+
+### S3. TTS 关闭不得影响克隆音色
+
+- **内容**：`services.tts=false` 只关闭 CustomVoice 主路径（`/synthesize*` 非克隆），克隆音色仍走 `/synthesize-stream` → sidecar。
+- **怎么做**：TTS 开关判断放在克隆分支**之后**；`/voices`、`/clone` 不依赖 CustomVoice，不受影响。
+- **依赖提醒**：`pronunciation` 的音素评价依赖 `asr`（关闭 ASR 时返回 503）；`dictation` 未命中缓存时依赖 `tts`（缓存命中仍可服务）。
+
 ## T 测试约束
 
 ### T1. 校验/判定逻辑变更必须更新并跑通测试

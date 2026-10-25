@@ -75,6 +75,14 @@ python -m src.dictation.pregenerate --file words.txt --best-of 5
 
 管理员在 `/admin` → 词库管理页试听 / 标记 bad / 重新生成。缓存 key 含 `gen_config_version`，升级生成配置即自动换代。
 
+## 服务开关（仅测试/演示用）
+
+`config/services.yaml` 可临时关闭 `tts` / `asr` / `pronunciation` / `ocr` / `dictation`，默认全部启用。
+
+- 关闭的服务**不加载模型**，接口返回 503（"暂时未启用"）；
+- `services.tts: false` 只影响 CustomVoice 主合成，**克隆音色仍可用**；
+- 生产环境不要关闭这些核心服务，只在测试克隆/演示时临时使用。
+
 ## 模型配置
 
 | 模块 | 模型 | 显存 | 配置方式 |

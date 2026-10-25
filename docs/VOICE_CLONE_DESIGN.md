@@ -147,7 +147,7 @@ clone:
 | `src/clone/sidecar.py` | ✅ 独立进程、CUDA Graph、启动预热、空闲自退、PCM 流式 |
 | `src/clone/manager.py` | ✅ 按需拉起、显存门槛、健康轮询、逐块代理 |
 | 主服务代理分支 | ✅ `/synthesize-stream` 命中克隆音色时转发；`/synthesize` 返回 400 |
-| 管理页两个 tab | ⬜ 下一步 |
+| 管理页两个 tab | ✅ 音色克隆（上传/模式/文本）+ 音色管理（试听参考、试合成、改文本、删除） |
 | prompt 持久化 | ⬜ 第一版仅进程内缓存，重启后按需重建（约 40ms/音色） |
 
 端到端实测（轻量 app 只挂 TTS 路由 + ASR，避免与 sidecar 抢显存）：

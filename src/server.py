@@ -5,6 +5,7 @@ MemoryServerTTS API 主入口
 """
 import asyncio
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.tts.router import router as tts_router
@@ -23,6 +24,7 @@ from src.ocr.config import OCRConfig
 from src.tts.config import TTSConfig
 from src.clone.config import CloneConfig
 from src.clone.manager import CloneManager
+from src.common.services import ServiceConfig
 from src.common.logging import get_logger
 
 _server_logger = get_logger("SERVER")
@@ -55,6 +57,34 @@ app.include_router(ocr_router)
 app.include_router(dictation_router)
 app.include_router(dashboard_router)
 
+
+# ── 服务级开关（config/services.yaml）──
+# 只拦截"整块服务"的前缀；TTS 因为克隆音色例外，在路由内部单独判断。
+_GATED_PREFIXES = {
+    "/api/v1/asr": "asr",
+    "/api/v1/ocr": "ocr",
+    "/api/v1/pronunciation": "pronunciation",
+    "/api/v1/dictation": "dictation",
+}
+
+
+@app.middleware("http")
+async def service_gate(request, call_next):
+    path = request.url.path
+    gate = next((name for prefix, name in _GATED_PREFIXES.items() if path.startswith(prefix)), None)
+    if gate:
+        svc = getattr(request.app.state, "services", None)
+        if svc is not None and not svc.enabled(gate):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": f"{svc.label(gate)} 暂时未启用（config/services.yaml）",
+                    "service": gate,
+                    "enabled": False,
+                },
+            )
+    return await call_next(request)
+
 # 流式/合成输出音频的静态访问（/stream、include_meta 返回的 audioUrl 依赖此挂载）
 app.mount("/tts-audio", StaticFiles(directory="tts-audio", check_dir=False), name="tts-audio")
 
@@ -63,14 +93,47 @@ app.mount("/tts-audio", StaticFiles(directory="tts-audio", check_dir=False), nam
 async def startup_event():
     # 供流式端点把音频分片从工作线程安全送回事件循环（见 src/tts/router.py）
     app.state.stream_loop = asyncio.get_running_loop()
+
+    # ── 服务级开关：关闭的服务不加载模型，接口由中间件/路由返回 503 ──
+    services = ServiceConfig()
+    app.state.services = services
+    disabled = services.disabled()
+    if disabled:
+        _server_logger.warning(
+            "以下服务已关闭（config/services.yaml）: "
+            + ", ".join(f"{services.label(n)}({n})" for n in disabled)
+        )
+
     app.state.tts_config = TTSConfig()
-    app.state.model = TTSModelManager(config=app.state.tts_config)
-    app.state.asr_model = ASRModelManager()
-    app.state.pronunciation_evaluator = PronunciationEvaluator()
-    app.state.phoneme_evaluator = PhonemeEvaluator(app.state.asr_model)
-    app.state.ocr_config = OCRConfig()
-    app.state.ocr_engine = OCREngine(config=app.state.ocr_config)
-    app.state.ocr_engine.load()
+    if services.enabled("tts"):
+        app.state.model = TTSModelManager(config=app.state.tts_config)
+    else:
+        app.state.model = None
+        _server_logger.warning(
+            "TTS(CustomVoice) 未启用：/tts/synthesize* 将返回 503；克隆音色不受影响")
+
+    if services.enabled("asr"):
+        app.state.asr_model = ASRModelManager()
+    else:
+        app.state.asr_model = None
+
+    if services.enabled("pronunciation"):
+        app.state.pronunciation_evaluator = PronunciationEvaluator()
+        # 音素评价依赖 ASR；ASR 关闭时置 None，由路由返回 503
+        app.state.phoneme_evaluator = (
+            PhonemeEvaluator(app.state.asr_model) if app.state.asr_model else None)
+    else:
+        app.state.pronunciation_evaluator = None
+        app.state.phoneme_evaluator = None
+
+    if services.enabled("ocr"):
+        app.state.ocr_config = OCRConfig()
+        app.state.ocr_engine = OCREngine(config=app.state.ocr_config)
+        app.state.ocr_engine.load()
+    else:
+        app.state.ocr_config = None
+        app.state.ocr_engine = None
+
     # 音色克隆：默认关闭。这里只创建管理器，不加载 Base 模型、不启动 sidecar。
     app.state.clone_config = CloneConfig()
     app.state.clone_manager = CloneManager(app.state.clone_config)
@@ -102,7 +165,17 @@ async def health_check():
             vt = torch.cuda.get_device_properties(0).total_memory / 1024**2
         else:
             vu = vt = 0
-        return {"status": "healthy", "model_loaded": True, "gpu_available": torch.cuda.is_available(), "vram_used_mb": vu, "vram_total_mb": vt}
+        services = getattr(app.state, "services", None)
+        clone_cfg = getattr(app.state, "clone_config", None)
+        return {
+            "status": "healthy",
+            "model_loaded": getattr(app.state, "model", None) is not None,
+            "gpu_available": torch.cuda.is_available(),
+            "vram_used_mb": vu,
+            "vram_total_mb": vt,
+            "services": services.summary() if services else {},
+            "clone_enabled": bool(clone_cfg.enabled) if clone_cfg else False,
+        }
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}
 

@@ -18,94 +18,97 @@
    CSS Custom Properties — Light & Dark Themes
    ═══════════════════════════════════════════════ */
 :root {
+  /* DSH design tokens（对齐 @deepseek-ai/dsh 的 dsw-* 语义） */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-brand: 'Montserrat', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
-  --radius-xl: 20px;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
-  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
-  --shadow-md: 0 4px 6px rgba(0,0,0,.05), 0 2px 4px rgba(0,0,0,.04);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,.06), 0 4px 6px rgba(0,0,0,.04);
-  --transition: 200ms cubic-bezier(.4,0,.2,1);
-  --transition-slow: 350ms cubic-bezier(.4,0,.2,1);
+  --radius-xl: 18px;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: 0 8px 24px rgba(15,17,21,.08);
+  --transition: 160ms cubic-bezier(.4,0,.2,1);
+  --transition-slow: 260ms cubic-bezier(.4,0,.2,1);
+  --nav-active: var(--bg-card-hover);
+  --fg-on-accent: #ffffff;
 }
 
 /* ── Dark Theme (default) ── */
 [data-theme="dark"] {
-  --bg-root: #0b0e14;
-  --bg-surface: #141820;
-  --bg-card: #1a1f2b;
-  --bg-card-hover: #1f2533;
-  --bg-input: #0f131c;
-  --bg-code: #0d1117;
-  --bg-sidebar: #10141d;
-  --border: #252b38;
-  --border-light: #1e2430;
-  --border-focus: #4c8dff;
-  --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-tertiary: #5d6675;
-  --accent: #4c8dff;
-  --accent-hover: #3b7be8;
-  --accent-soft: rgba(76,141,255,.10);
-  --green: #3fb950;
-  --green-soft: rgba(63,185,80,.12);
-  --red: #f85149;
-  --red-soft: rgba(248,81,73,.12);
-  --yellow: #d2991d;
-  --yellow-soft: rgba(210,153,29,.12);
-  --purple: #a371f7;
-  --purple-soft: rgba(163,113,247,.12);
+  --bg-root: #151517;
+  --bg-surface: #1b1b1c;
+  --bg-card: #1b1b1c;
+  --bg-card-hover: #232324;
+  --bg-input: #232324;
+  --bg-code: #151517;
+  --bg-sidebar: #1b1b1c;
+  --border: rgba(255,255,255,.12);
+  --border-light: rgba(255,255,255,.07);
+  --border-focus: #5686fe;
+  --text-primary: #f9fafb;
+  --text-secondary: #cfd3d6;
+  --text-tertiary: #adb2b8;
+  --accent: #5686fe;
+  --accent-hover: #7aaaff;
+  --accent-soft: rgba(86,134,254,.14);
+  --green: #22c55e;
+  --green-soft: rgba(34,197,94,.12);
+  --red: #f25a5a;
+  --red-soft: rgba(242,90,90,.12);
+  --yellow: #f59e0b;
+  --yellow-soft: rgba(245,158,11,.12);
+  --purple: #8b76f6;
+  --purple-soft: rgba(139,118,246,.12);
   --orange: #f0883e;
   --orange-soft: rgba(240,136,62,.12);
   --cyan: #39d2c0;
   --cyan-soft: rgba(57,210,192,.12);
-  --gradient-hero: linear-gradient(135deg, #1a1f2b 0%, #1a2235 50%, #191d2b 100%);
-  --gradient-accent: linear-gradient(135deg, #4c8dff, #6c5ce7);
-  --glass: rgba(20,24,32,.75);
-  --glass-border: rgba(255,255,255,.06);
+  --gradient-hero: none;
+  --gradient-accent: none;
+  --glass: rgba(27,27,28,.8);
+  --glass-border: rgba(255,255,255,.08);
+  --nav-active: #232324;
 }
 
 /* ── Light Theme ── */
 [data-theme="light"] {
-  --bg-root: #f5f6f8;
-  --bg-surface: #fafbfc;
+  --bg-root: #f9fafb;
+  --bg-surface: #ffffff;
   --bg-card: #ffffff;
-  --bg-card-hover: #f8f9fb;
-  --bg-input: #f0f1f4;
-  --bg-code: #f5f5f8;
-  --bg-sidebar: #f8f9fb;
-  --border: #e1e4e8;
-  --border-light: #ebeef2;
-  --border-focus: #4c8dff;
-  --text-primary: #1f2328;
-  --text-secondary: #656d76;
-  --text-tertiary: #8c959f;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37,99,235,.08);
-  --green: #1a7f37;
-  --green-soft: rgba(26,127,55,.10);
-  --red: #cf222e;
-  --red-soft: rgba(207,34,46,.10);
-  --yellow: #9a6700;
-  --yellow-soft: rgba(154,103,0,.10);
-  --purple: #8250df;
-  --purple-soft: rgba(130,80,223,.10);
-  --orange: #d46a1a;
-  --orange-soft: rgba(212,106,26,.10);
-  --cyan: #1b7c83;
-  --cyan-soft: rgba(27,124,131,.10);
-  --gradient-hero: linear-gradient(135deg, #ffffff 0%, #f0f4ff 50%, #fafbfc 100%);
-  --gradient-accent: linear-gradient(135deg, #2563eb, #6c5ce7);
-  --glass: rgba(255,255,255,.75);
-  --glass-border: rgba(0,0,0,.06);
-  --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
-  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.03);
-  --shadow-md: 0 4px 6px rgba(0,0,0,.05), 0 2px 4px rgba(0,0,0,.03);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,.06), 0 4px 6px rgba(0,0,0,.04);
+  --bg-card-hover: #f5f6f7;
+  --bg-input: #ffffff;
+  --bg-code: #fafafa;
+  --bg-sidebar: #f9fafb;
+  --border: rgba(15,17,21,.12);
+  --border-light: rgba(15,17,21,.07);
+  --border-focus: #4176e6;
+  --text-primary: #0f1115;
+  --text-secondary: #61666b;
+  --text-tertiary: #81858c;
+  --accent: #4176e6;
+  --accent-hover: #3563c9;
+  --accent-soft: rgba(65,118,230,.08);
+  --green: #16a34a;
+  --green-soft: rgba(22,163,74,.09);
+  --red: #dc2626;
+  --red-soft: rgba(220,38,38,.09);
+  --yellow: #b45309;
+  --yellow-soft: rgba(180,83,9,.09);
+  --purple: #7c5cf0;
+  --purple-soft: rgba(124,92,240,.09);
+  --orange: #c2410c;
+  --orange-soft: rgba(194,65,12,.09);
+  --cyan: #0e7490;
+  --cyan-soft: rgba(14,116,144,.09);
+  --gradient-hero: none;
+  --gradient-accent: none;
+  --glass: rgba(255,255,255,.85);
+  --glass-border: rgba(15,17,21,.07);
+  --nav-active: #ebeef2;
+  --fg-on-accent: #ffffff;
 }
 
 /* ═══════════════════════════════════════════════
@@ -811,6 +814,70 @@ code, .code {
 .text-yellow { color: var(--yellow); }
 .text-dim { color: var(--text-secondary); }
 .flex-center { display: flex; align-items: center; gap: 8px; }
+/* ═══════════════════════════════════════════════
+   DSH-aligned overrides（对齐 @deepseek-ai/dsh）
+   ═══════════════════════════════════════════════ */
+body { background: var(--bg-root); font-size: 14px; }
+.sidebar { width: 232px; background: var(--bg-sidebar); border-right: 1px solid var(--border-light); }
+.sidebar-brand { padding: 20px 18px 18px; }
+.sidebar-brand .logo { font-family: var(--font-brand); font-weight: 500; font-size: 16px; letter-spacing: -.01em; }
+.sidebar-brand .ver { font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
+.sidebar-nav { padding: 8px 10px; }
+.sidebar-nav .nav-section { padding: 14px 8px 6px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-tertiary); }
+.sidebar-nav a { padding: 8px 10px; margin: 1px 0; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.sidebar-nav a:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+.sidebar-nav a.active { background: var(--nav-active); color: var(--text-primary); }
+.sidebar-footer { border-top: 1px solid var(--border-light); padding: 14px 18px; }
+.topbar { height: 56px; border-bottom: 1px solid var(--border-light); }
+.content { padding: 28px 32px 48px; max-width: 1180px; }
+.page-header { margin-bottom: 22px; }
+.page-header h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.page-header .desc { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+.card { border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: none; background: var(--bg-card); }
+.card:hover { box-shadow: none; border-color: var(--border); }
+.card-header { padding: 16px 18px; border-bottom: 1px solid var(--border-light); }
+.card-header h3 { font-size: 14px; font-weight: 600; }
+.stat-card { border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: none; background: var(--bg-card); }
+.stat-card::after { display: none; }
+.stat-card:hover { transform: none; box-shadow: none; border-color: var(--border); }
+.stat-card .stat-value { font-family: var(--font-mono); font-size: 24px; font-weight: 500; }
+.btn { border-radius: 9px; font-weight: 500; font-size: 13px; padding: 8px 14px; border: 1px solid transparent; }
+.btn-primary { background: var(--text-primary); color: var(--bg-card); }
+.btn-primary:hover:not(:disabled) { background: var(--text-secondary); box-shadow: none; }
+.btn-secondary { background: var(--bg-card); border-color: var(--border); color: var(--text-primary); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border); }
+.btn-ghost { color: var(--text-secondary); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-card-hover); color: var(--text-primary); }
+.btn-danger { background: var(--red-soft); color: var(--red); }
+.btn-danger:hover:not(:disabled) { background: var(--red); color: #fff; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-lg { padding: 10px 18px; font-size: 14px; }
+input, select, textarea { border-radius: 9px; border: 1px solid var(--border); background: var(--bg-input); font-size: 13px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dict-table th { font-weight: 500; color: var(--text-tertiary); font-size: 12px; border-bottom: 1px solid var(--border-light); }
+.dict-table td { border-bottom: 1px solid var(--border-light); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* 克隆页组件 */
+.clone-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 18px; align-items: start; }
+@media (max-width: 980px) { .clone-grid { grid-template-columns: 1fr; } }
+.notice { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--text-secondary); font-size: 12.5px; border: 1px solid rgba(65,118,230,.18); line-height: 1.7; }
+.notice.warn { background: var(--yellow-soft); border-color: rgba(180,83,9,.2); }
+.hint { font-size: 12px; color: var(--text-tertiary); line-height: 1.7; }
+.voice-list { display: flex; flex-direction: column; gap: 10px; }
+.voice-item { display: flex; align-items: center; gap: 14px; padding: 13px 15px; border: 1px solid var(--border-light); border-radius: var(--radius); background: var(--bg-card); }
+.voice-item:hover { border-color: var(--border); }
+.voice-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-family: var(--font-brand); font-weight: 500; flex-shrink: 0; }
+.voice-meta { flex: 1; min-width: 0; }
+.voice-name { font-size: 13.5px; font-weight: 600; }
+.voice-sub { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--bg-card-hover); color: var(--text-secondary); }
+.tag.blue { background: var(--accent-soft); color: var(--accent); }
+.tag.green { background: var(--green-soft); color: var(--green); }
+.tag.off { background: var(--bg-card-hover); color: var(--text-tertiary); }
+.voice-actions { display: flex; gap: 6px; flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -830,6 +897,10 @@ code, .code {
     <div class="nav-section">语音引擎</div>
     <a href="#tts" data-tab="tts"><i class="fas fa-microphone-alt"></i>TTS 合成</a>
     <a href="#asr" data-tab="asr"><i class="fas fa-headphones"></i>ASR 识别</a>
+
+    <div class="nav-section">音色</div>
+    <a href="#clone" data-tab="clone"><i class="fas fa-microphone-lines"></i>音色克隆</a>
+    <a href="#voices" data-tab="voices"><i class="fas fa-list-ul"></i>音色管理</a>
 
     <div class="nav-section">学习工具</div>
     <a href="#pron" data-tab="pron"><i class="fas fa-spell-check"></i>发音评价</a>
@@ -1117,6 +1188,105 @@ code, .code {
   </div>
 </div>
 
+<!-- ═══════════ Clone ═══════════ -->
+<div id="tab-clone" class="tab-content">
+  <div class="page-header">
+    <h1><i class="fas fa-microphone-lines text-accent"></i> 音色克隆</h1>
+    <p class="desc">上传 5–6 秒清晰录音，生成可复用的克隆音色</p>
+  </div>
+
+  <div id="clone-banner" class="notice" style="margin-bottom:16px;">
+    <i class="fas fa-circle-info" style="margin-top:2px;"></i>
+    <div id="clone-banner-text">检查克隆服务状态…</div>
+  </div>
+
+  <div class="clone-grid">
+    <div class="card">
+      <div class="card-header"><h3><i class="fas fa-upload"></i>参考音频</h3></div>
+      <div style="padding:18px;">
+        <div class="drop-zone" id="clone-dropzone" onclick="document.getElementById('clone-file').click()">
+          <i class="fas fa-cloud-upload-alt"></i>
+          <div class="dz-text">点击或拖拽音频到这里</div>
+          <div class="hint">支持 wav / mp3 / flac / m4a · 建议 5–6 秒、单人、一两句完整话</div>
+        </div>
+        <input type="file" id="clone-file" accept="audio/*" style="display:none" onchange="onCloneFile(this)">
+        <div id="clone-preview" class="mt-12"></div>
+
+        <div class="form-row mt-12">
+          <div class="form-group">
+            <label class="form-label">音色名称</label>
+            <input id="clone-name" placeholder="如：张老师">
+          </div>
+          <div class="form-group">
+            <label class="form-label">语言</label>
+            <select id="clone-language">
+              <option value="Chinese" selected>中文</option>
+              <option value="English">English</option>
+              <option value="Japanese">日本語</option>
+              <option value="Korean">한국어</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">克隆模式</label>
+          <select id="clone-mode" onchange="onCloneModeChange()">
+            <option value="icl" selected>ICL — 节奏更像原声（需参考文本）</option>
+            <option value="xvec">xvec — 免文本，音色接近但更平缓</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="clone-transcript-group">
+          <label class="form-label">参考文本 <span class="text-dim">(留空则自动转写)</span></label>
+          <textarea id="clone-transcript" rows="2" placeholder="参考音频的逐字内容，例如：好，我们再来看一下第三个叫教育的隐喻。"></textarea>
+          <div class="hint">ICL 要求文本与音频逐字对应。自动转写可能错字（如「隐喻」→「演育」），提交后可在音色管理里修正。</div>
+        </div>
+
+        <div class="btn-group mt-12">
+          <button class="btn btn-primary" id="clone-submit" onclick="cloneSubmit()">
+            <i class="fas fa-plus"></i>登记音色
+          </button>
+          <span id="clone-time" class="text-dim"></span>
+        </div>
+        <div id="clone-result" class="mt-12"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3><i class="fas fa-circle-question"></i>说明</h3></div>
+      <div style="padding:18px;">
+        <div class="hint" style="line-height:1.9;">
+          <p><strong>1. 选一段好参考</strong><br>5–6 秒、单人、无背景音乐。太长会把停顿和语气一起带进来，太短会丢抑扬顿挫。</p>
+          <p style="margin-top:10px;"><strong>2. 首次会比较慢</strong><br>克隆推理在独立进程中运行，第一次请求要加载模型，约 30–60 秒；之后热态首片约 0.8 秒。</p>
+          <p style="margin-top:10px;"><strong>3. ICL 的文本要核对</strong><br>自动转写的错字会直接影响还原度，提交后请在「音色管理」里改正。</p>
+          <p style="margin-top:10px;"><strong>4. 显存</strong><br>克隆进程空闲 10 分钟后自动退出并归还显存。</p>
+        </div>
+        <div class="notice warn" style="margin-top:14px;">
+          <i class="fas fa-triangle-exclamation" style="margin-top:2px;"></i>
+          <div>如果页面显示「未启用」，请在 <code>config/tts.yaml</code> 设 <code>tts.clone.enabled: true</code> 后重启服务。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ Voices ═══════════ -->
+<div id="tab-voices" class="tab-content">
+  <div class="page-header">
+    <h1><i class="fas fa-list-ul text-accent"></i> 音色管理</h1>
+    <p class="desc">内置音色与克隆音色；克隆音色可试听、试合成、修正文本或删除</p>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h3><i class="fas fa-layer-group"></i>音色列表</h3>
+      <span class="card-badge" id="voice-count">—</span>
+    </div>
+    <div style="padding:16px 18px;">
+      <div id="voice-list" class="voice-list">加载中…</div>
+    </div>
+  </div>
+</div>
+
 </div><!-- .content -->
 </div><!-- .main -->
 
@@ -1197,7 +1367,9 @@ var tabTitles = {
   pron: '发音评价',
   ocr: 'OCR 扫描',
   bench: '测速工作台',
-  dict: '词库管理'
+  dict: '词库管理',
+  clone: '音色克隆',
+  voices: '音色管理'
 };
 
 document.querySelectorAll('.sidebar-nav a').forEach(function(a) {
@@ -1214,6 +1386,8 @@ document.querySelectorAll('.sidebar-nav a').forEach(function(a) {
     document.getElementById('breadcrumb-title').textContent = tabTitles[tab] || tab;
     // Auto-load overview
     if (tab === 'overview') loadOverview();
+    if (tab === 'clone') loadCloneStatus();
+    if (tab === 'voices') loadVoices();
     // Scroll to top
     document.querySelector('.content').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -1819,6 +1993,249 @@ function pollDictTask(taskId, done) {
 }
 
 document.querySelector('[data-tab="dict"]').addEventListener('click', function() { loadDictWords(); });
+
+// ═══════════════════════════════════════════════
+//  音色克隆 / 管理
+// ═══════════════════════════════════════════════
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+
+var CLONE = { enabled: false, file: null, langs: {} };
+
+function loadCloneStatus() {
+  fetch('/api/v1/health').then(function(r) { return r.json(); }).then(function(h) {
+    CLONE.enabled = !!h.clone_enabled;
+    var banner = document.getElementById('clone-banner');
+    var text = document.getElementById('clone-banner-text');
+    if (banner && text) {
+      if (CLONE.enabled) {
+        banner.className = 'notice';
+        text.innerHTML = '克隆能力已启用。首次请求会加载 Base 模型（约 30–60 秒），之后热态首片约 0.8 秒。';
+      } else {
+        banner.className = 'notice warn';
+        text.innerHTML = '克隆能力未启用：在 <code>config/tts.yaml</code> 设 <code>tts.clone.enabled: true</code> 并重启服务。';
+      }
+    }
+    var btn = document.getElementById('clone-submit');
+    if (btn) btn.disabled = !CLONE.enabled;
+  }).catch(function() {});
+}
+
+function onCloneModeChange() {
+  var mode = document.getElementById('clone-mode').value;
+  var g = document.getElementById('clone-transcript-group');
+  if (g) g.style.display = (mode === 'icl') ? '' : 'none';
+}
+
+function onCloneFile(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  CLONE.file = f;
+  var el = document.getElementById('clone-preview');
+  var url = URL.createObjectURL(f);
+  el.innerHTML = '<audio controls src="' + url + '" style="width:100%;height:36px;"></audio>' +
+    '<div class="hint" style="margin-top:6px;">' + escapeHtml(f.name) + ' · ' +
+    (f.size / 1024 / 1024).toFixed(2) + ' MB</div>';
+}
+
+function cloneSubmit() {
+  if (!CLONE.enabled) { toast('克隆能力未启用', 'error'); return; }
+  var f = CLONE.file || (document.getElementById('clone-file').files[0]);
+  if (!f) { toast('请先选择参考音频', 'error'); return; }
+  var fd = new FormData();
+  fd.append('reference_audio', f);
+  fd.append('voice_name', document.getElementById('clone-name').value || '');
+  fd.append('language', document.getElementById('clone-language').value);
+  fd.append('prompt_mode', document.getElementById('clone-mode').value);
+  fd.append('transcript', document.getElementById('clone-transcript').value || '');
+
+  var btn = document.getElementById('clone-submit');
+  var t0 = performance.now();
+  btn.disabled = true;
+  document.getElementById('clone-result').innerHTML =
+    '<div class="hint">正在登记…（ICL 需要自动转写，约 1–3 秒）</div>';
+
+  fetch('/api/v1/tts/clone', { method: 'POST', body: fd })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, body: j }; }); })
+    .then(function(res) {
+      document.getElementById('clone-time').textContent = Math.round(performance.now() - t0) + ' ms';
+      if (!res.ok) {
+        var msg = typeof res.body.detail === 'string' ? res.body.detail : JSON.stringify(res.body.detail || res.body);
+        document.getElementById('clone-result').innerHTML = '<div class="notice warn">' + escapeHtml(msg) + '</div>';
+        toast('登记失败', 'error');
+        return;
+      }
+      var m = res.body;
+      document.getElementById('clone-result').innerHTML =
+        '<div class="notice"><div><strong>已登记：' + escapeHtml(m.name) + '</strong><br>' +
+        '<span class="hint">' + m.id + ' · ' + m.ref_duration + 's · ' + m.prompt_mode + '</span><br>' +
+        '<span class="hint">参考文本：' + escapeHtml(m.transcript || '（无）') + '</span></div></div>';
+      toast('音色已登记', 'success');
+      loadVoices();
+    })
+    .catch(function(e) {
+      document.getElementById('clone-result').innerHTML = '<div class="notice warn">' + escapeHtml(e) + '</div>';
+    })
+    .finally(function() { btn.disabled = !CLONE.enabled; });
+}
+
+function loadVoices() {
+  var box = document.getElementById('voice-list');
+  if (!box) return;
+  fetch('/api/v1/tts/voices').then(function(r) { return r.json(); }).then(function(d) {
+    var voices = d.voices || [];
+    var cloned = voices.filter(function(v) { return v.type === 'cloned'; });
+    var preset = voices.filter(function(v) { return v.type !== 'cloned'; });
+    voices.forEach(function(v) { CLONE.langs[v.id] = v.language; });
+    var count = document.getElementById('voice-count');
+    if (count) count.textContent = voices.length + ' 个 · 克隆 ' + cloned.length;
+
+    var html = '';
+    if (cloned.length) {
+      html += '<div class="hint" style="padding:2px 0;">克隆音色</div>';
+      cloned.forEach(function(v) { html += renderVoice(v); });
+    }
+    html += '<div class="hint" style="padding:12px 0 2px;">内置音色</div>';
+    preset.forEach(function(v) { html += renderVoice(v); });
+    box.innerHTML = html;
+  }).catch(function(e) {
+    box.innerHTML = '<div class="hint">加载失败：' + escapeHtml(e) + '</div>';
+  });
+}
+
+function renderVoice(v) {
+  var isClone = v.type === 'cloned';
+  var initial = (v.name || '?').slice(0, 1).toUpperCase();
+  var sub = [v.language, v.promptMode ? v.promptMode.toUpperCase() : '',
+             v.refDuration ? v.refDuration + 's' : ''].filter(Boolean).join(' · ');
+  var actions = isClone
+    ? '<button class="btn btn-sm btn-secondary" title="试听参考音频" onclick="voicePlayRef(\'' + v.id + '\')"><i class="fas fa-play"></i></button>' +
+      '<button class="btn btn-sm btn-secondary" onclick="voiceSynthesize(\'' + v.id + '\')"><i class="fas fa-wave-square"></i> 试合成</button>' +
+      '<button class="btn btn-sm btn-ghost" title="编辑名称/参考文本" onclick="voiceEdit(\'' + v.id + '\')"><i class="fas fa-pen"></i></button>' +
+      '<button class="btn btn-sm btn-danger" title="删除" onclick="voiceDelete(\'' + v.id + '\')"><i class="fas fa-trash"></i></button>'
+    : '<span class="tag">内置</span>';
+  return '<div class="voice-item">' +
+    '<div class="voice-avatar">' + escapeHtml(initial) + '</div>' +
+    '<div class="voice-meta"><div class="voice-name">' + escapeHtml(v.name || v.id) +
+    (isClone ? ' <span class="tag blue">克隆</span>' : '') + '</div>' +
+    '<div class="voice-sub">' + escapeHtml(sub) + '</div></div>' +
+    '<div class="voice-actions">' + actions + '</div></div>';
+}
+
+function voicePlayRef(id) {
+  var audio = new Audio('/api/v1/tts/voices/' + encodeURIComponent(id) + '/reference');
+  audio.play().catch(function() { toast('无法播放参考音频', 'error'); });
+}
+
+function voiceSynthesize(id) {
+  var text = prompt('试合成文本', '同学们好，今天我们来学习教育学的基本概念。');
+  if (!text) return;
+  toast('正在合成…首次可能需要 30–60 秒', 'info');
+  fetch('/api/v1/tts/synthesize-stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, voice: id, language: CLONE.langs[id] || 'Chinese' })
+  }).then(function(r) {
+    if (!r.ok) return r.text().then(function(t) { throw new Error(t); });
+    var reader = r.body.getReader();
+    var chunks = [];
+    function pump() {
+      return reader.read().then(function(res) {
+        if (res.done) return chunks;
+        chunks.push(res.value);
+        return pump();
+      });
+    }
+    return pump();
+  }).then(function(chunks) {
+    var total = chunks.reduce(function(n, c) { return n + c.length; }, 0);
+    var buf = new Uint8Array(total);
+    var off = 0;
+    chunks.forEach(function(c) { buf.set(c, off); off += c.length; });
+    var url = URL.createObjectURL(pcmToWav(buf, 24000));
+    var audio = new Audio(url);
+    audio.play();
+    toast('合成完成（' + (total / 2 / 24000).toFixed(1) + 's 音频）', 'success');
+  }).catch(function(e) {
+    toast('合成失败：' + (e.message || e), 'error');
+  });
+}
+
+function pcmToWav(pcm, sampleRate) {
+  var header = new ArrayBuffer(44);
+  var view = new DataView(header);
+  function wstr(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+  wstr(0, 'RIFF'); view.setUint32(4, 36 + pcm.length, true); wstr(8, 'WAVE');
+  wstr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true); wstr(36, 'data'); view.setUint32(40, pcm.length, true);
+  return new Blob([header, pcm], { type: 'audio/wav' });
+}
+
+function voiceEdit(id) {
+  fetch('/api/v1/tts/voices').then(function(r) { return r.json(); }).then(function(d) {
+    var v = (d.voices || []).filter(function(x) { return x.id === id; })[0];
+    if (!v) return;
+    var name = prompt('音色名称', v.name || id);
+    if (name === null) return;
+    var text = prompt('参考文本（ICL 逐字文本，修改后会重建 prompt）', v.transcript || '');
+    if (text === null) return;
+    return fetch('/api/v1/tts/voices/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, transcript: text })
+    }).then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      toast('已更新', 'success');
+      loadVoices();
+    });
+  }).catch(function(e) { toast('更新失败：' + (e.message || e), 'error'); });
+}
+
+function voiceDelete(id) {
+  if (!confirm('删除该克隆音色？参考音频与缓存会一并移除。')) return;
+  fetch('/api/v1/tts/voices/' + encodeURIComponent(id), { method: 'DELETE' })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      toast('已删除', 'success');
+      loadVoices();
+    })
+    .catch(function(e) { toast('删除失败：' + (e.message || e), 'error'); });
+}
+
+(function bindCloneDropzone() {
+  var zone = document.getElementById('clone-dropzone');
+  if (!zone) return;
+  ['dragenter', 'dragover'].forEach(function(ev) {
+    zone.addEventListener(ev, function(e) { e.preventDefault(); zone.style.borderColor = 'var(--accent)'; });
+  });
+  ['dragleave', 'drop'].forEach(function(ev) {
+    zone.addEventListener(ev, function(e) { e.preventDefault(); zone.style.borderColor = ''; });
+  });
+  zone.addEventListener('drop', function(e) {
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    var input = document.getElementById('clone-file');
+    var dt = new DataTransfer();
+    dt.items.add(f);
+    input.files = dt.files;
+    onCloneFile(input);
+  });
+})();
+
+loadCloneStatus();
+
+(function initFromHash() {
+  var h = (location.hash || '').replace('#', '');
+  if (h && document.getElementById('tab-' + h)) {
+    var a = document.querySelector('.sidebar-nav a[data-tab="' + h + '"]');
+    if (a) a.click();
+  }
+})();
 
 </script>
 </body>

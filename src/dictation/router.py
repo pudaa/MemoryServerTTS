@@ -122,6 +122,10 @@ async def get_word_audio(request: Request, word: str, voice: str = "",
 
     # 未命中 / 条目被标记 bad → 实时生成（best-of-N + 校验）并回填
     model = request.app.state.model
+    if model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="TTS 暂时未启用（services.tts=false），无法生成未缓存的音频；已缓存词条仍可正常返回")
     async with request.app.state.model_lock:
         best, failures = generator.generate_best(
             word=word, voice=voice, language=language, instruct=instruct,
@@ -174,6 +178,10 @@ async def regenerate_word(request: Request, key: str, req: RegenerateRequest):
         raise HTTPException(status_code=404, detail="cache entry not found")
 
     model = request.app.state.model
+    if model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="TTS 暂时未启用（services.tts=false），无法生成未缓存的音频；已缓存词条仍可正常返回")
     async with request.app.state.model_lock:
         best, failures = generator.generate_best(
             word=old["word"], voice=old["voice"], language=old["language"],
@@ -252,6 +260,8 @@ async def _regenerate_background(task_id, app, key: str):
         cfg = app.state.tts_config
         old = cache.lookup(cfg, key)
         model = app.state.model
+        if model is None:
+            raise RuntimeError("TTS 暂时未启用（services.tts=false），无法生成音频")
         _TASKS[task_id].update({"total": 1, "current": old["word"] if old else key})
         async with app.state.model_lock:
             best, failures = generator.generate_best(
@@ -287,6 +297,8 @@ async def _regenerate_background(task_id, app, key: str):
 async def _pregenerate_background(task_id, app, specs, best_of):
     cfg = app.state.tts_config
     model = app.state.model
+    if model is None:
+        raise RuntimeError("TTS 暂时未启用（services.tts=false），无法生成音频")
     total = len(specs)
     _TASKS[task_id]["total"] = total
     results = _TASKS[task_id]["results"]

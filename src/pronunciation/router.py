@@ -19,6 +19,16 @@ def _cleanup(path: str):
     try: os.remove(path)
     except OSError: pass
 
+
+def _phoneme_evaluator(request: Request):
+    """音素评价依赖 ASR；ASR 被关闭时给出明确的 503 而不是 AttributeError。"""
+    ev = getattr(request.app.state, "phoneme_evaluator", None)
+    if ev is None:
+        raise HTTPException(
+            status_code=503,
+            detail="音素评价依赖 ASR，但 ASR 暂时未启用（config/services.yaml 的 services.asr=false）")
+    return ev
+
 def _snake_to_camel(data):
     if isinstance(data, dict): return {_to_camel(k): _snake_to_camel(v) for k, v in data.items()}
     if isinstance(data, list): return [_snake_to_camel(item) for item in data]
@@ -81,10 +91,12 @@ async def phoneme_score(request: Request, student_audio: UploadFile = File(...),
     try:
         # 音素评测内部会调 ASR（阻塞），同样放线程池
         result = await asyncio.to_thread(
-            request.app.state.phoneme_evaluator.evaluate,
+            _phoneme_evaluator(request).evaluate,
             audio_path=audio_to_use, reference_text=reference_text, language=language,
         )
         return _snake_to_camel(result)
+    except HTTPException:
+        raise
     except Exception as e: raise HTTPException(status_code=500, detail=str(e))
     finally:
         _cleanup(tmp)
@@ -95,7 +107,7 @@ async def phoneme_score(request: Request, student_audio: UploadFile = File(...),
 async def phoneme_batch_score(request: Request, req: list[PhonemeScoreRequest]):
     pairs = [{"audio": item.audio, "reference_text": item.reference_text} for item in req]
     results = await asyncio.to_thread(
-        request.app.state.phoneme_evaluator.batch_evaluate, pairs)
+        _phoneme_evaluator(request).batch_evaluate, pairs)
     return {"results": results}
 
 @router.post("/phoneme-score-with-text")
