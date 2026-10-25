@@ -44,7 +44,8 @@ def vram() -> dict:
     }
 
 
-def run_stream(model, *, text, ref, ref_text, xvec, chunk_size, max_new_tokens, out=None):
+def run_stream(model, *, text, ref, ref_text, xvec, chunk_size, max_new_tokens,
+               language="English", out=None):
     """跑一次流式克隆，返回 TTFA / 总耗时 / RTF / 当次峰值显存。"""
     torch.cuda.synchronize()
     torch.cuda.reset_peak_memory_stats()
@@ -54,7 +55,7 @@ def run_stream(model, *, text, ref, ref_text, xvec, chunk_size, max_new_tokens, 
     sr = 24000
     for wav, sr, _timing in model.generate_voice_clone_streaming(
         text=text,
-        language="English",
+        language=language,
         ref_audio=ref,
         ref_text=ref_text,
         xvec_only=xvec,
@@ -88,6 +89,8 @@ def main():
     ap.add_argument("--ref", default="bench/out/fast_nostream_aiden.wav")
     ap.add_argument("--ref-text", default="Hello. This is a speed benchmark test.")
     ap.add_argument("--short-text", default="Hello. This is a speed benchmark test.")
+    ap.add_argument("--language", default="English")
+    ap.add_argument("--long-text", default=LONG_TEXT)
     ap.add_argument("--chunk-size", type=int, default=8)
     ap.add_argument("--max-new-tokens", type=int, default=2048)
     ap.add_argument("--max-seq-len", type=int, default=2048)
@@ -123,7 +126,7 @@ def main():
             r = run_stream(
                 model, text=args.short_text, ref=args.ref, ref_text=args.ref_text,
                 xvec=xvec, chunk_size=args.chunk_size,
-                max_new_tokens=args.max_new_tokens,
+                max_new_tokens=args.max_new_tokens, language=args.language,
                 out=os.path.join(args.outdir, f"{tag}.wav"),
             )
             result[tag] = r
@@ -135,9 +138,9 @@ def main():
     for label, xvec in (("xvec", True), ("icl", False)):
         tag = f"{label}_long"
         r = run_stream(
-            model, text=LONG_TEXT, ref=args.ref, ref_text=args.ref_text,
+            model, text=args.long_text, ref=args.ref, ref_text=args.ref_text,
             xvec=xvec, chunk_size=args.chunk_size,
-            max_new_tokens=args.max_new_tokens,
+            max_new_tokens=args.max_new_tokens, language=args.language,
             out=os.path.join(args.outdir, f"{tag}.wav"),
         )
         result[tag] = r
