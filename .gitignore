@@ -52,6 +52,7 @@ bench/clone-out/*.wav
 # 真人音频测试产物含个人课程内容，整体不入库
 bench/clone-out/teacher/
 bench/clone-out/tune/*.wav
+bench/clone-out/lead/*.wav
 bench/clone-out/_words.tsv
 bench/clone-out/_slice.wav
 # 对话场景评估：只留指标 JSON（verify.json），音频不入库
