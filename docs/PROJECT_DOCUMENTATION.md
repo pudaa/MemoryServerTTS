@@ -66,7 +66,7 @@ graph LR
     end
 
     Client <--> JavaServer
-    JavaServer -->|"HTTP REST + WebSocket"| PythonServer
+    JavaServer -->|"HTTP REST（含流式 PCM）"| PythonServer
 ```
 
 ### 1.2 核心能力矩阵
@@ -74,7 +74,7 @@ graph LR
 | 能力 | 核心技术 | 输入 | 输出 | 典型调用方 |
 |------|---------|------|------|-----------|
 | **TTS 合成** | Qwen3-TTS 0.6B/1.7B | 文本 + 音色 + 语言 | WAV 音频流 | AI 对话、听写播放、单词发音 |
-| **TTS 流式** | Qwen3-TTS + WebSocket | 分段文本 | Base64 PCM16 音频块 | 实时对话语音回复 |
+| **TTS 流式** | Qwen3-TTS + HTTP PCM | 整段文本 | 裸 PCM16（int16LE / 24kHz / 单声道） | 实时对话语音回复（首片 ~0.5s） |
 | **ASR 转录** | Faster-Whisper base | 音频文件 (.wav/.mp3/.flac/.m4a) | 文本 + 时间戳 + 语言检测 | AI 对话语音输入、发音评价前置 |
 | **音素评价** | ASR + G2P + 编辑距离 | 学生录音 + 参考文本 | 逐词/逐音素诊断 | 发音纠正模块 |
 | **声学评价** | MFCC + DTW | 学生录音 + 标准音频 | 整体相似度评分 | 跟读对比练习 |
@@ -96,13 +96,13 @@ MemoryServerTTS/
 │
 ├── src/                            # 核心源代码（按模块分包）
 │   ├── __init__.py
-│   ├── server.py                   # FastAPI 主服务（路由挂载 + 生命周期 + WebSocket）
+│   ├── server.py                   # FastAPI 主服务（路由挂载 + 生命周期 + 事件循环监控）
 │   ├── common/                     # 公共组件
 │   │   ├── base_config.py          # 配置基类（YAML + 环境变量覆盖）
 │   │   └── logging.py              # 统一日志（[模块] 前缀 + ANSI 彩色）
 │   ├── tts/                        # TTS 模块（Qwen3-TTS）
 │   │   ├── config.py               # TTSConfig（解码参数/校验参数/词库缓存配置）
-│   │   ├── model_loader.py         # TTSModelManager（单例 + 1.7B/0.6B 降级 + 短长文本分治）
+│   │   ├── model_loader.py         # TTSModelManager（单例 + faster/upstream 后端 + 场景化模型分工 + 短长文本分治）
 │   │   ├── router.py               # /api/v1/tts/* 路由
 │   │   └── verifier.py             # ASR 回读校验（宽松匹配 + 置信度门槛）
 │   ├── asr/                        # ASR 模块（Faster-Whisper）
@@ -126,11 +126,11 @@ MemoryServerTTS/
 │       └── templates/index.html    # 单页后台（系统概览/TTS/ASR/发音/OCR/词库管理/测速）
 │
 ├── models/                         # AI 模型文件
-│   ├── qwen-1.7b/                  # Qwen3-TTS 1.7B 主模型（推荐，~3.4GB VRAM）
+│   ├── qwen-0.6b/                  # Qwen3-TTS 0.6B CustomVoice（默认，对话朗读，~2.3GB 含 CUDA Graph）
 │   │   ├── config.json / generation_config.json / model.safetensors
 │   │   ├── tokenizer_config.json / vocab.json / merges.txt
 │   │   └── speech_tokenizer/       # 语音分词器子模型
-│   └── qwen-0.6b/                  # Qwen3-TTS 0.6B 降级模型（~1.2GB VRAM，不支持 instruct）
+│   └── qwen-1.7b/                  # Qwen3-TTS 1.7B CustomVoice（仅 instruct 场景，~3.4GB）
 │       └── ...（结构同上）
 │
 ├── tests/                          # 单元测试（unittest，python -m unittest discover -s tests）
@@ -220,7 +220,7 @@ graph TB
 
 | 层级 | 技术 | 版本 | 用途 | 选型理由 |
 |------|------|------|------|---------|
-| **Web 框架** | FastAPI | latest | REST API + WebSocket | 高性能异步框架，原生 OpenAPI 文档，类型安全 |
+| **Web 框架** | FastAPI | latest | REST API（含流式 PCM 响应） | 高性能异步框架，原生 OpenAPI 文档，类型安全 |
 | **ASGI 服务器** | Uvicorn | latest | 运行 FastAPI，热重载 | 轻量高速，支持 `--reload` 开发模式 |
 | **TTS 引擎** | Qwen3-TTS (`qwen_tts`) | latest | 多语言语音合成 | 阿里通义千问 3 代，9 个预设音色，情感指令控制 |
 | **ASR 引擎** | Faster-Whisper | latest | 语音转录 + 语言检测 | Whisper 的 CTranslate2 加速版，推理速度提升 4 倍 |
@@ -298,7 +298,7 @@ sequenceDiagram
 TTS 模型管理器是整个语音合成能力的核心。设计上遵循四个原则：
 
 1. **单例模式**：Qwen3-TTS 模型加载到 GPU 显存后，每个实例占用 1-4 GB 显存，加载耗时 20-60 秒。单例确保全局只有一个模型实例，避免显存爆炸和重复加载。
-2. **主备降级（1.7B 优先）**：默认加载 **1.7B 主模型**（质量好、支持 `instruct`），本地缺失或加载失败时降级到 **0.6B 备选模型**（轻量，但不支持 `instruct`）。⚠️ 注意：早期版本为"0.6B 优先"，2026-08 已反转。
+2. **场景化模型分工（2026-09 起）**：默认加载 **0.6B**（对话朗读，配 CUDA Graph 加速，省显存）；需要 `instruct` 的场景（听写词库预生成）通过环境变量切 **1.7B**。⚠️ 注意：2026-08 曾是"1.7B 主模型 / 0.6B 仅降级"，CUDA Graph 落地后改为按场景分工，两者不再互为主备。
 3. **计算精度自适应**：根据 GPU 架构自动选择 `bfloat16`（Ampere SM 8.0+，如 RTX 30xx/A100/H100）或 `float32`（旧架构/CPU）。
 4. **短/长文本分治**（2026-08 起）：单词语音走"确定性解码 + ASR 校验闭环"，短句/长文本走"随机采样 + 轻量时长校验"，详见 4.1.1。
 
@@ -318,38 +318,39 @@ class TTSModelManager:
 
 **关键点**：Python 的 `__new__` 方法在 `__init__` 之前调用，负责创建实例。通过重写 `__new__` 实现单例，确保无论如何调用 `TTSModelManager()`，返回的都是同一个实例。
 
-#### 主备加载策略（1.7B → 0.6B）
+#### 加载策略（faster 优先，按场景选模型）
 
 ```mermaid
 flowchart TD
-    START["TTSModelManager() 被首次调用"] --> TRY0{"本地 1.7B 存在?<br/>models/qwen-1.7b/"}
-    TRY0 -->|是| LOAD0["加载本地 1.7B<br/>约 20-60 秒"]
-    TRY0 -->|否| TRY1{"HuggingFace 1.7B<br/>可访问?"}
-    TRY1 -->|是| LOAD1["下载+加载 1.7B<br/>约 2-5 分钟"]
-    TRY1 -->|否| FAIL0["1.7B 加载失败"]
+    START["TTSModelManager() 被首次调用"] --> BE{"tts.backend"}
 
-    LOAD0 --> DONE["✅ 模型就绪"]
-    LOAD1 --> DONE
+    BE -->|"faster（默认）"| FAST["FasterQwen3TTS.from_pretrained<br/>本地 model_path 或 HF 1.7B"]
+    FAST --> GRAPH["warmup() 捕获 CUDA Graph<br/>约 1.5–1.8s"]
+    GRAPH --> WARM["warmup_stream() 预热流式路径"]
+    WARM --> DONE["✅ 模型就绪（首片 ~0.5s）"]
 
-    FAIL0 --> TRY2{"本地 0.6B 存在?<br/>models/qwen-0.6b/"}
-    TRY2 -->|是| LOAD2["加载本地 0.6B<br/>约 20-40 秒"]
-    TRY2 -->|否| TRY3{"HuggingFace 0.6B<br/>可访问?"}
-    TRY3 -->|是| LOAD3["下载+加载 0.6B<br/>约 1-3 分钟"]
-    TRY3 -->|否| FAIL["❌ 所有模型加载失败<br/>抛出 RuntimeError"]
+    BE -->|"upstream"| LOCAL{"本地 model_path 存在?"}
+    LOCAL -->|"是"| LOAD0["加载本地模型"]
+    LOCAL -->|"否"| HF["从 HuggingFace 下载<br/>Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"]
+    LOAD0 --> DONE2["✅ 模型就绪（无真流式）"]
+    HF --> DONE2
 
-    LOAD2 --> DONE
-    LOAD3 --> DONE
+    FAST -.->|"加载失败"| FB
+    LOAD0 -.->|"加载失败"| FB
+    HF -.->|"加载失败"| FB
+    FB["降级：fallback_model_path<br/>./models/qwen-0.6b 或 HF 0.6B"] --> DONE3["✅ 降级就绪"]
 ```
 
 配置方式：可通过环境变量覆盖默认路径（`config/tts.yaml` 的 `tts.model_path` 亦生效）
 
 | 环境变量 | 默认值 | 说明 |
 |---------|--------|------|
-| `QWEN_TTS_MODEL_PATH` | `./models/qwen-1.7b`（或 yaml `tts.model_path`） | 主模型本地路径 |
-| `QWEN_TTS_MODEL` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 主模型 HF ID |
+| `QWEN_TTS_MODEL_PATH` | `./models/qwen-0.6b`（或 yaml `tts.model_path`） | 本地模型路径（对话默认 0.6B） |
+| `QWEN_TTS_MODEL` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 本地路径不存在时的 HF 回退 ID |
 | `TTSCONF_MODEL_PATH` | 同 `QWEN_TTS_MODEL_PATH` | TTSConfig 环境变量覆盖（词库 CLI 用它强制 1.7B） |
 
 > ⚠️ **0.6B 模型不支持 `instruct`**：qwen_tts 包会在 0.6B 上静默丢弃指令。听写词库预生成（`src/dictation/pregenerate.py`）通过 `TTSCONF_MODEL_PATH` **强制 1.7B**，规避该限制。
+> ⚠️ **音色克隆不能用上述 CustomVoice 模型**：必须另载 `Qwen3-TTS-12Hz-0.6B-Base`，详见 `CONSTRAINTS.md` M3。
 
 #### GPU 精度自适应原理
 
@@ -1521,37 +1522,44 @@ sequenceDiagram
 
 ```
 models/
-├── qwen-1.7b/           # 主模型（默认，~3.4 GB 显存，支持 instruct）
+├── qwen-0.6b/           # 默认（对话朗读，~2.3 GB 显存含 CUDA Graph，不支持 instruct）
 │   ├── model.safetensors      # 模型权重
 │   ├── config.json / generation_config.json  # 模型/生成配置
 │   ├── tokenizer_config.json  # 分词器配置
 │   ├── vocab.json + merges.txt # 词表
 │   └── speech_tokenizer/      # 语音分词器
 │
-└── qwen-0.6b/           # 降级备选模型（~1.2 GB 显存，不支持 instruct）
+└── qwen-1.7b/           # instruct 场景（~3.4 GB 显存，支持 instruct）
     └── ...（结构同上）
 ```
 
-### 7.3 模型加载策略（1.7B 优先）
+### 7.3 模型加载策略（faster 优先，按场景分工）
 
 ```mermaid
 flowchart LR
-    A["启动"] --> B{"本地 1.7B?"}
-    B -->|是| C["加载 1.7B ✅"]
-    B -->|否| D{"HF 1.7B?"}
-    D -->|是| C
-    D -->|否| E{"本地 0.6B?"}
-    E -->|是| F["加载 0.6B ✅（丢 instruct）"]
-    E -->|否| G{"HF 0.6B?"}
-    G -->|是| F
-    G -->|否| H["❌ 启动失败"]
+    A["启动"] --> B{"tts.backend"}
+    B -->|"faster（默认）"| C["FasterQwen3TTS<br/>本地 0.6B / HF 1.7B"]
+    C --> C2["CUDA Graph 捕获<br/>+ 流式预热"]
+    C2 --> D["✅ 就绪"]
+    B -->|"upstream"| E{"本地路径存在?"}
+    E -->|是| F["加载本地模型"]
+    E -->|否| G["HF 1.7B"]
+    F --> D
+    G --> D
+    C -.->|失败| H["降级 0.6B"]
+    F -.->|失败| H
+    G -.->|失败| H
+    H --> D
 ```
+
+> 0.6B 用于对话朗读（省显存、CUDA Graph 更快）；`instruct` 场景（听写词库预生成）用 `TTSCONF_MODEL_PATH=./models/qwen-1.7b` 显式切 1.7B。
 
 ### 7.4 config/tts.yaml 关键配置
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| `tts.model_path` / `tts.fallback_model_path` | `./models/qwen-1.7b` / `./models/qwen-0.6b` | 主/备模型路径 |
+| `tts.model_path` / `tts.fallback_model_path` | `./models/qwen-0.6b` / `./models/qwen-0.6b` | 默认/降级模型路径（instruct 场景用 `QWEN_TTS_MODEL_PATH` 覆盖为 1.7B） |
+| `tts.backend` | `faster` | 推理后端：`faster`（CUDA Graph，真流式）\| `upstream`（无真流式） |
 | `tts.engine` | `sdpa` | 注意力实现（`sdpa` \| `flash_attention_2`） |
 | `tts.dtype` | `bfloat16` | 计算精度 |
 | `tts.default_voice` / `tts.default_language` | `aiden` / `English` | 兜底音色/语言（voice 留空时按语言自动匹配母语音色） |

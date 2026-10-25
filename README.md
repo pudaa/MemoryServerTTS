@@ -39,8 +39,8 @@ MemoryServerTTS/
 │   ├── dictation/                # 🔥 听写词库缓存（预生成/管理/CLI）
 │   └── dashboard/                # 管理后台
 ├── models/
-│   ├── qwen-1.7b/                # TTS 主模型（默认）
-│   └── qwen-0.6b/                # TTS 降级方案
+│   ├── qwen-0.6b/                # TTS 默认（对话朗读，faster/CUDA Graph）
+│   └── qwen-1.7b/                # 需要 instruct 时切换（听写词库预生成）
 ├── tests/                        # 单元测试（无需 GPU）
 ├── word-cache/                   # 🔥 听写词库缓存（运行时生成）
 └── docs/                         # 详细文档
@@ -78,10 +78,14 @@ python -m src.dictation.pregenerate --file words.txt --best-of 5
 
 | 模块 | 模型 | 显存 | 配置方式 |
 |------|------|------|----------|
-| TTS | Qwen3-TTS 1.7B | ~3.4GB | `config/tts.yaml` / `QWEN_TTS_MODEL_PATH` 环境变量 |
+| TTS（对话朗读，默认） | Qwen3-TTS 0.6B CustomVoice + CUDA Graph（`faster` 后端） | ~2.3GB | `config/tts.yaml` 的 `backend` / `model_path` |
+| TTS（需 instruct） | Qwen3-TTS 1.7B CustomVoice | ~3.4GB | `QWEN_TTS_MODEL_PATH=./models/qwen-1.7b` 或改 yaml |
 | ASR | Faster-Whisper base | ~1GB | `WHISPER_MODEL_SIZE` 环境变量 |
 | OCR | PP-OCRv6 Small | ~0.5GB | `config/ocr.yaml` 或 `OCRCONF_MODEL_TIER` |
 | 发音 | G2P + ASR | 复用 ASR | — |
+
+> 0.6B 不支持 `instruct`（会被静默丢弃），带指令的场景必须切 1.7B。详见 `docs/CONSTRAINTS.md` M1/M2。
+> 音色克隆需要另载 `Qwen3-TTS-12Hz-0.6B-Base`（CustomVoice 不能克隆），见 M3。
 
 ## 硬件要求
 
@@ -96,7 +100,9 @@ python -m src.dictation.pregenerate --file words.txt --best-of 5
 
 | 操作 | 耗时 | 说明 |
 |------|------|------|
-| TTS（短句） | ~10–15s | 自回归模型限制，建议异步调用 |
+| TTS（流式首片） | ~0.42–0.50s | faster 后端；HTTP 客户端首字节 ~0.53–0.86s，**与文本长度无关** |
+| TTS（短句整段） | ~1.4–2.1s | 0.6B + CUDA Graph（同文本上游动态 KV 基线为 6.2–9.1s） |
+| TTS（长文本 200 词） | ~7s | 基线约 31s；RTF_wall 0.53–0.61x，生成快于播放 |
 | TTS（单词，命中词库缓存） | 即时 | `/api/v1/dictation/audio` 缓存命中零生成延迟 |
 | TTS（单词，未命中） | ~1–5s | best-of-N 生成 + ASR 校验（最长 3 次重试） |
 | ASR（1分钟） | ~2–5s | Faster-Whisper base |

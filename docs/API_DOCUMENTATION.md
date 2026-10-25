@@ -2,7 +2,7 @@
 
 > **项目概述**：MemoryServerTTS 是一个基于 **Qwen3-TTS**、**Faster-Whisper** 和 **PaddleOCR** 的语音与视觉服务，提供文本转语音（TTS）、语音识别（ASR）、发音评价和 OCR 文字识别四大核心功能，适用于英语学习等场景。
 >
-> **适用场景**：SpringBoot 后端服务通过 HTTP RESTful API 或 WebSocket 接入本服务，实现语音合成、语音转录、发音评分等功能。
+> **适用场景**：SpringBoot 后端服务通过 HTTP RESTful API 接入本服务，实现语音合成、语音转录、发音评分等功能。
 
 ---
 
@@ -13,11 +13,11 @@
 3. [API 总览](#3-api-总览)
 4. [TTS 文本转语音](#4-tts-文本转语音)
    - [4.1 合成语音（REST）](#41-合成语音-rest)
-   - [4.2 流式合成（WebSocket）](#42-流式合成-websocket)
+   - [4.2 流式合成（HTTP PCM）](#42-流式合成http-音频流推荐)
    - [4.3 获取音色列表](#43-获取音色列表)
    - [4.4 单词语音校验闭环](#44-单词语音校验闭环)
    - [4.5 词库缓存（听写场景）](#45-词库缓存听写场景)
-   - [4.6 音色克隆（模拟）](#46-音色克隆模拟)
+   - [4.6 音色克隆（占位实现）](#46-音色克隆占位实现尚未生效)
 5. [ASR 语音识别](#5-asr-语音识别)
    - [5.1 转录音频](#51-转录音频)
    - [5.2 获取支持的 ASR 模型](#52-获取支持的-asr-模型)
@@ -48,7 +48,7 @@
 |------|------|
 | Python | 3.10+ |
 | PyTorch | 2.0.1+（推荐 GPU 版，CUDA 11.8+） |
-| 显存 | 全部模块驻留约需 5.5 GB（1.7B TTS + ASR + OCR） |
+| 显存 | 全部模块驻留约 3.1–3.5 GB（0.6B TTS + CUDA Graph + ASR + OCR，实测峰值 3532 MiB / 8188 MiB） |
 | 磁盘 | 模型文件约 5-12 GB |
 
 ### 1.2 安装与启动
@@ -92,15 +92,15 @@ docker run -d -p 8000:8000 --gpus all memory-tts
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                     SpringBoot 服务端                          │
-│  (通过 HTTP REST / WebSocket 调用 TTS 服务)                   │
-└─────────────┬───────────────────────────┬───────────────────┘
-              │                           │
-        ┌─────▼─────┐              ┌──────▼──────┐
-        │  REST API  │              │  WebSocket  │
-        │ (8000/tcp) │              │  (8000/tcp) │
-        └─────┬─────┘              └──────┬──────┘
-              │                           │
-┌─────────────▼───────────────────────────▼───────────────────┐
+│  (通过 HTTP REST 调用 TTS 服务；流式用音频流响应)              │
+└─────────────────────────────┬───────────────────────────────┘
+                              │
+                       ┌──────▼──────┐
+                       │  HTTP REST  │
+                       │ (8000/tcp)  │
+                       └──────┬──────┘
+                              │
+┌─────────────────────────────▼───────────────────────────────┐
 │                     FastAPI 服务 (server.py)                   │
 │                                                              │
 │  ┌───────────────┐ ┌──────────────┐ ┌──────────┐ ┌────────┐  │
@@ -500,6 +500,8 @@ try (Response resp = client.newCall(req).execute()) {
 
 如果 `voices/` 目录下存在自定义音色 JSON 文件，也会一并返回，`type` 为 `"cloned"`。
 
+> ⚠️ **这只是目录扫描结果**：当前合成路径**不识别** `type:"cloned"` 的 id，传入会当作内置 speaker 处理。真正的克隆实现见 4.6 与 `CONSTRAINTS.md` M3。
+
 #### SpringBoot 调用示例
 
 ```java
@@ -541,8 +543,8 @@ JSONArray voices = response.getJSONArray("voices");
 #### 行为边界
 
 - 校验仅在 `verify != false` 时启用；`verify=true` 可强制，但**仅对单词语音生效**
-- `/stream`（SSE）与 WebSocket **默认不校验**（实时性优先），`/stream` 传 `verify=true` 可逐块开启
-- 0.6B 模型不支持 `instruct`（静默丢弃），单词语音建议使用 1.7B
+- 流式端点 `/synthesize-stream` **默认不做校验**（实时性优先）
+- 0.6B 模型不支持 `instruct`（静默丢弃）；需要 instruct 的单词语音必须切 1.7B
 
 ---
 
@@ -623,11 +625,13 @@ python -m src.dictation.pregenerate --file words.csv --best-of 5
 
 ---
 
-### 4.6 音色克隆（模拟）
+### 4.6 音色克隆（占位实现，尚未生效）
 
 `POST /api/v1/tts/clone`
 
-> **注意**：当前版本音色克隆为**模拟实现**（仅保存音频元数据到 `voices/` 目录），并未实际训练或微调模型。
+> **注意（2026-10-25 核实）**：当前音色克隆是**占位实现**——只把表单字段以 `str(dict)` 形式写进 `voices/cloned_xxx.json`（不是合法 JSON），**不读取参考音频内容、不调用模型**；返回的 `voice_id` 也不能用于 `/synthesize`。
+>
+> 真实实现必须加载 `Qwen3-TTS-12Hz-0.6B-Base`（CustomVoice 无法克隆），用 `create_voice_clone_prompt()` 预计算并持久化 prompt。能力边界与约束见 `CONSTRAINTS.md` M3。`GET /tts/voices` 会把 `voices/*.json` 标记为 `type:"cloned"`，但那只是目录扫描，合成路径并不识别。
 
 #### 请求
 
@@ -1389,27 +1393,29 @@ tts:
 
 | 变量名 | 默认值 | 说明 |
 |--------|--------|------|
-| `QWEN_TTS_MODEL_PATH` | `"./models/qwen-1.7b"` | 本地 TTS 模型路径（主模型 1.7B） |
-| `QWEN_TTS_MODEL` | `"Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"` | HuggingFace 模型名称（本地不存在时的回退） |
+| `QWEN_TTS_MODEL_PATH` | `"./models/qwen-0.6b"` | 本地 TTS 模型路径（对话默认 0.6B） |
+| `QWEN_TTS_MODEL` | `"Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"` | HuggingFace 模型名称（本地路径不存在时的回退） |
 | `TTSCONF_MODEL_PATH` | 同 `QWEN_TTS_MODEL_PATH` | TTSConfig 环境变量覆盖（词库 CLI 用它强制 1.7B） |
 | `WHISPER_MODEL_SIZE` | `"base"` | Faster-Whisper 模型尺寸（可选：tiny/base/small/medium/large-v3 等） |
 | `RELOAD` | `"0"` | 设为 `"1"` 启用 uvicorn 热重载（开发调试用，生产环境建议关闭） |
 
 ### 模型加载策略
 
-TTS 模型加载优先级（**质量优先 — 1.7B 主模型**，0.6B 仅降级兜底）：
+TTS 模型加载优先级（**按场景分工，2026-09 起**）：
 
-1. **主尝试**：加载 `QWEN_TTS_MODEL_PATH` 指定的本地路径（默认 `./models/qwen-1.7b`）
+1. **主尝试**：加载 `QWEN_TTS_MODEL_PATH` 指定的本地路径（默认 `./models/qwen-0.6b`）；`tts.backend=faster` 时走 `FasterQwen3TTS`（CUDA Graph + 静态 KV），否则走上游 `Qwen3TTSModel`
 2. **回退**：若本地路径不存在，从 HuggingFace 下载 `QWEN_TTS_MODEL`（默认 `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`）
-3. **降级**：若 1.7B 模型全部加载失败，尝试 0.6B 模型：先 `./models/qwen-0.6b`（本地），再 `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`（HuggingFace）
+3. **降级**：若主尝试全部失败，加载 `tts.fallback_model_path`（默认 `./models/qwen-0.6b`），再退到 `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice`
 
-> ⚠️ **0.6B 不支持 `instruct`**（qwen_tts 静默丢弃指令）；听写词库预生成通过 `TTSCONF_MODEL_PATH` 强制 1.7B。当 GPU 支持 Ampere 架构（SM 8.0+）时自动启用 `bfloat16` 精度，否则使用 `float32`；另有 `torch.compile` / TF32 可选加速（`config/tts.yaml`）。
+> 0.6B 是**对话朗读默认模型**（省显存、配 CUDA Graph 更快）；需要 `instruct` 的场景（听写词库预生成）通过 `TTSCONF_MODEL_PATH=./models/qwen-1.7b` 显式切 1.7B。2026-08 的"1.7B 主 / 0.6B 降级"说法已废弃。
+> ⚠️ **0.6B 不支持 `instruct`**（qwen_tts 静默丢弃指令）。当 GPU 支持 Ampere 架构（SM 8.0+）时自动启用 `bfloat16` 精度，否则使用 `float32`；CUDA Graph 之外另有 `torch.compile` / TF32 可选（`config/tts.yaml`）。
+> ⚠️ **音色克隆不能用 CustomVoice 模型**：必须加载 `Qwen3-TTS-12Hz-0.6B-Base`，且 Base 不支持 `instruct`（见 `CONSTRAINTS.md` M3）。
 
 ### 服务端口
 
 | 服务 | 端口 | 说明 |
 |------|------|------|
-| FastAPI 主服务 | `8000` | REST + WebSocket + 管理后台（`/admin`） |
+| FastAPI 主服务 | `8000` | REST（含流式 PCM）+ 管理后台（`/admin`） |
 
 > Gradio 调试界面已移除，调试请使用 `/admin` 管理后台。
 
@@ -1420,7 +1426,7 @@ TTS 模型加载优先级（**质量优先 — 1.7B 主模型**，0.6B 仅降级
 ### 11.1 已知限制
 
 1. **TTS 输出格式**：目前仅支持 WAV 格式输出。
-2. **音色克隆**：当前版本为模拟实现。
+2. **音色克隆**：当前为**占位实现**（只写元数据文件，不调用模型）；真实实现需 Base 模型，见 4.6。
 3. **单线程模型锁**：TTS 模型使用 `asyncio.Lock`，并发场景下需排队。
 4. **音素评价依赖**：英文 G2P 需安装 `g2p-en`（含神经网络模型，首次使用会下载约 20MB 的模型文件）；中文 G2P 需 `pypinyin`。
 5. **批量音素评分**：`/api/v1/pronunciation/phoneme-batch-score` 当前为简化实现，建议在 SpringBoot 端循环调用单条接口。
@@ -1430,10 +1436,10 @@ TTS 模型加载优先级（**质量优先 — 1.7B 主模型**，0.6B 仅降级
 
 ### 11.2 性能建议
 
-- 推荐使用 GPU 运行，1.7B 模型在 V100 16GB 上单次合成约 1-3 秒。
-- 0.6B 模型适合低显存环境（2-3 GB），合成速度略快但音质稍逊。
+- 推荐使用 GPU 运行。0.6B + CUDA Graph（默认）：短句整段约 1.4–2.1s，流式首片约 0.42–0.5s，长文本 RTF_wall 0.53–0.61x（生成快于播放）。
+- 0.6B 适合 8GB 显存（完整服务驻留约 3.1–3.5GB）；需要 `instruct` 时切 1.7B（约 3.4GB）。
 - 高并发场景建议部署多个 TTS 服务实例，前端做负载均衡。
-- WebSocket 流式合成适合长文本，可减少等待时间。
+- 长文本请用 `/synthesize-stream`（边生成边下发 PCM），首片延迟与文本长度无关。
 - 听写单词音频建议走**词库缓存**（`/api/v1/dictation/audio`）：命中零生成延迟；大批量词库用 CLI 离线预生成（独立进程，不占用在线 GPU 资源）。
 - 服务内后台预生成/重生成任务与在线请求**共用模型锁**（串行排队），大批量任务请用 CLI 而非管理页批量触发。
 
@@ -1457,7 +1463,7 @@ MemoryServerTTS/
 ├── start_server.bat / start_server.sh  # 一键启动脚本
 ├── README.md                       # 项目 README
 ├── src/
-│   ├── server.py                   # FastAPI 主服务（路由挂载 + 生命周期 + WebSocket）
+│   ├── server.py                   # FastAPI 主服务（路由挂载 + 生命周期 + 事件循环监控）
 │   ├── common/                     # base_config.py / logging.py
 │   ├── tts/                        # Qwen3-TTS（config / model_loader / router / verifier）
 │   ├── asr/                        # Faster-Whisper（model_loader / router）
@@ -1466,8 +1472,8 @@ MemoryServerTTS/
 │   ├── dictation/                  # 🔥 词库缓存（cache / generator / spec / router / pregenerate CLI）
 │   └── dashboard/                  # /admin 管理后台（templates/index.html）
 ├── models/
-│   ├── qwen-1.7b/                  # Qwen3-TTS 1.7B 主模型（默认，支持 instruct）
-│   └── qwen-0.6b/                  # Qwen3-TTS 0.6B 降级模型（不支持 instruct）
+│   ├── qwen-0.6b/                  # Qwen3-TTS 0.6B CustomVoice（默认，对话朗读，不支持 instruct）
+│   └── qwen-1.7b/                  # Qwen3-TTS 1.7B CustomVoice（instruct 场景）
 ├── tests/                          # 单元测试（test_tts_verifier / test_dictation_cache / test_tts_model_loader ...）
 ├── tts-audio/                      # 流式/合成输出音频（/tts-audio 静态挂载）
 ├── word-cache/                     # 🔥 词库缓存（运行时生成，/api/v1/dictation 使用）

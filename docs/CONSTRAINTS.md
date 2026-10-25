@@ -28,12 +28,28 @@
 - **内容**：qwen_tts 包对 `tts_model_size == "0b6"` 的模型强制 `instruct = None`。带指令的请求在 0.6B 上**不会报错**，但指令被静默丢弃。
 - **怎么做**：带 `instruct` 的场景（词库预生成）必须使用 1.7B；0.6B 仅作无指令降级兜底。词库 CLI 通过 `TTSCONF_MODEL_PATH` 强制 1.7B；服务端在 0.6B + instruct 时通过 `X-Dict-Warning` / 日志提示。
 
-### M2. 主模型为 1.7B，0.6B 仅降级
+### M2. 模型按场景分工：0.6B 是对话默认，1.7B 仅用于 instruct 场景
 
-- **内容**：`config/tts.yaml` 默认 `model_path: ./models/qwen-1.7b`，0.6B 是 fallback。早期"0.6B 优先"的文档/配置已废弃。
-- **违反后果**：听写指令失效、单词质量下降。
+- **内容**：`config/tts.yaml` 默认 `model_path: ./models/qwen-0.6b`（对话朗读，配 `backend: faster`）；`fallback_model_path` 同为 0.6B。需要 `instruct` 风格控制的场景（听写词库预生成）**必须显式切 1.7B**：`QWEN_TTS_MODEL_PATH=./models/qwen-1.7b` 或 `TTSCONF_MODEL_PATH`。
+- **为什么**：0.6B + CUDA Graph 比 1.7B 快约 20–25%，省约 2GB 显存，与 ASR/OCR 同进程共存更安全（完整服务峰值 3.1–3.5GB / 8188MB）。
+- **历史说明**：2026-08 曾规定"1.7B 主模型 / 0.6B 仅降级"；2026-09 落地 CUDA Graph 后改为按场景分工，两者不再是主备关系。读到旧文档的相反表述即为历史叙述。
+- **违反后果**：默认改用 1.7B 会挤占显存余量（本机还要与 Memory 后台服务共存）；用 0.6B 跑 instruct 会被静默丢弃（见 M1）。
 
-### M3. 短文本失败的根因是语音码 EOS 缺失
+### M3. 音色克隆必须使用 Base 模型，且 Base 不支持 instruct
+
+- **内容**：CustomVoice（当前的 `models/qwen-0.6b`、`qwen-1.7b`）只能使用内置 speaker，**不能克隆**。克隆必须加载 `Qwen3-TTS-12Hz-{0.6B,1.7B}-Base`（官方能力：3 秒参考音频快速克隆）。本地仓库与 HF/ModelScope 默认缓存当前都没有 Base 权重。
+- **能力差异（官方能力表，已核实）**：
+  | 能力 | CustomVoice | Base |
+  |---|---|---|
+  | 克隆 | ❌ | ✅ |
+  | 流式 | ✅ | ✅ |
+  | instruct | ✅（0.6B 会被静默丢弃，见 M1） | ❌ |
+- **接口**：`create_voice_clone_prompt(ref_audio, ref_text, x_vector_only_mode)` 预计算并复用；`generate_voice_clone`；faster 后端的 `generate_voice_clone_streaming`（chunk_size 默认 12，带 25 帧左上下文）。**注意 `generate_voice_clone_streaming` 没有 `generator` 参数**，克隆流式不能照搬 custom_voice 流式的确定性 seed 方案。
+- **模式差异**：ICL（`x_vector_only_mode=False`）要求 `ref_text` 与参考音频**逐字对应**，否则会把参考文本念出来；`x_vector_only_mode=True` 免 `ref_text`，但音色还原度下降（换来更干净的跨语言切换）。
+- **约束**：克隆音色的 `instruct` 请求必须**显式降级并提示**，不得静默丢弃；克隆 prompt 落盘必须与模型版本、ICL/xvec 模式、参考音频 hash 绑定（参照 D1 的版本化思路）。
+- **未决（2026-10-25）**：8GB 上 Base 与 CustomVoice 是否同进程常驻，必须实测显存后再定；在结论出来之前不得把双模型常驻写进配置默认值。
+
+### M4. 短文本失败的根因是语音码 EOS 缺失
 
 - **内容**：模型停止依赖输出 `codec_eos_token_id`；短文本失败时 EOS 不出现，生成会跑满 `max_new_tokens`。因此**单词语音解码必须限制** `max_new_tokens`（默认 512）并提高 `repetition_penalty`（默认 1.2），禁止回退到 `generation_config.json` 的 8192。
 - **为什么**：8192 帧（12Hz ≈ 10 分钟量级）会产生长段无意义音节（"嗯嗯啊啊"）。
