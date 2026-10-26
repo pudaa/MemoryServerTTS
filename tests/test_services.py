@@ -24,15 +24,27 @@ class StubServices:
 
 
 class TestServiceConfig(unittest.TestCase):
+    """用不存在的配置路径测默认值，避免受本机 config/services.yaml 影响。"""
+
+    def _cfg(self):
+        import tempfile
+        from pathlib import Path
+        self._tmp = tempfile.TemporaryDirectory()
+        return ServiceConfig(config_path=Path(self._tmp.name) / "missing.yaml")
+
+    def tearDown(self):
+        if getattr(self, "_tmp", None):
+            self._tmp.cleanup()
+
     def test_defaults_all_enabled(self):
-        cfg = ServiceConfig()
+        cfg = self._cfg()
         self.assertEqual(cfg.disabled(), [])
         self.assertTrue(all(cfg.enabled(n) for n in SERVICE_NAMES))
 
     def test_env_override(self):
         os.environ["SERVICECONF_OCR"] = "false"
         try:
-            cfg = ServiceConfig()
+            cfg = self._cfg()
             self.assertFalse(cfg.enabled("ocr"))
             self.assertIn("ocr", cfg.disabled())
         finally:

@@ -82,6 +82,13 @@
 - **为什么**：Whisper 对极短音频的分词/幻觉前缀是常态，严格匹配会造成误杀与无谓重试。
 - **怎么做**：如需收紧，须先评估误杀率并更新 `tests/test_tts_verifier.py`。
 
+### G4. ASR 中文输出统一简体
+
+- **内容**：Whisper 的中文输出经常是繁体（base 模型尤甚）。`ASRModelManager.transcribe` 在 `language` 为 `zh*` 时，出口统一用 `zhconv` 转 `zh-cn`；明确指定中文时额外加简体 `initial_prompt` 引导。
+- **为什么**：① ASR 页面不该输出繁体；② 克隆 ICL 的 `ref_text` 若为繁体，与目标简体文本字面不一致，会影响文本-语音对齐（同音但字形不同）。
+- **边界**：繁转简**不能修错字**（如「隐喻」→「演育」），克隆的 `ref_text` 仍必须人工核对。
+- **缺库降级**：`zhconv` 未安装时原样返回，不阻断转写。
+
 ## D 词库缓存约束
 
 ### D1. 缓存 key 必须包含 instruct 与 gen_config_version

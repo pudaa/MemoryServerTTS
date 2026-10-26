@@ -24,6 +24,7 @@ qwen_tts
 
 # ── ASR (Faster-Whisper) ──
 faster_whisper
+zhconv                # 中文繁转简（Whisper 中文常输出繁体）
 
 # ── 发音评价 (G2P) ──
 g2p-en

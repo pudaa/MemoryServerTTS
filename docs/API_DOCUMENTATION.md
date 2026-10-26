@@ -720,6 +720,8 @@ curl -X POST http://localhost:8000/api/v1/tts/synthesize-stream \
 
 将上传的音频文件转录为文字，基于 Faster-Whisper 模型。
 
+> 中文（`language=zh` 或自动检测为中文）的输出统一转为**简体**；`zhconv` 未安装时降级为原样输出。
+
 #### 请求
 
 - **Content-Type**: `multipart/form-data`

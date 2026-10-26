@@ -887,7 +887,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════════════════════════════════════════ -->
 <aside class="sidebar">
   <div class="sidebar-brand">
-    <div class="logo"><i class="fas fa-brain"></i>MemoryTTS</div>
+    <div class="logo"><i class="fas fa-wave-square"></i>MemoryTTS</div>
     <div class="ver">v1.0 · AI Speech Platform</div>
   </div>
   <nav class="sidebar-nav">
@@ -895,15 +895,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <a href="#overview" class="active" data-tab="overview"><i class="fas fa-chart-pie"></i>系统概览</a>
 
     <div class="nav-section">语音引擎</div>
-    <a href="#tts" data-tab="tts"><i class="fas fa-microphone-alt"></i>TTS 合成</a>
-    <a href="#asr" data-tab="asr"><i class="fas fa-headphones"></i>ASR 识别</a>
+    <a href="#tts" data-tab="tts"><i class="fas fa-volume-high"></i>TTS 合成</a>
+    <a href="#asr" data-tab="asr"><i class="fas fa-ear-listen"></i>ASR 识别</a>
 
     <div class="nav-section">音色</div>
-    <a href="#clone" data-tab="clone"><i class="fas fa-microphone-lines"></i>音色克隆</a>
-    <a href="#voices" data-tab="voices"><i class="fas fa-list-ul"></i>音色管理</a>
+    <a href="#clone" data-tab="clone"><i class="fas fa-fingerprint"></i>音色克隆</a>
+    <a href="#voices" data-tab="voices"><i class="fas fa-sliders"></i>音色管理</a>
 
     <div class="nav-section">学习工具</div>
-    <a href="#pron" data-tab="pron"><i class="fas fa-spell-check"></i>发音评价</a>
+    <a href="#pron" data-tab="pron"><i class="fas fa-microphone"></i>发音评价</a>
     <a href="#ocr" data-tab="ocr"><i class="fas fa-image"></i>OCR 扫描</a>
     <a href="#dict" data-tab="dict"><i class="fas fa-book-open"></i>词库管理</a>
 
@@ -969,7 +969,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════ TTS ═══════════ -->
 <div id="tab-tts" class="tab-content">
   <div class="page-header">
-    <h1><i class="fas fa-microphone-alt text-accent"></i> TTS 语音合成</h1>
+    <h1><i class="fas fa-volume-high text-accent"></i> TTS 语音合成</h1>
     <p class="desc">输入文本，选择音色和语言，生成自然流畅的语音</p>
   </div>
 
@@ -1019,14 +1019,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════ ASR ═══════════ -->
 <div id="tab-asr" class="tab-content">
   <div class="page-header">
-    <h1><i class="fas fa-headphones text-accent"></i> ASR 语音识别</h1>
+    <h1><i class="fas fa-ear-listen text-accent"></i> ASR 语音识别</h1>
     <p class="desc">上传音频文件，自动识别语音内容并输出文本</p>
   </div>
 
   <div class="card">
     <div class="card-header"><h3><i class="fas fa-upload"></i>上传音频</h3></div>
     <div class="drop-zone" id="asr-dropzone" onclick="document.getElementById('asr-file').click()">
-      <i class="fas fa-cloud-upload-alt"></i>
+      <i class="fas fa-cloud-arrow-up"></i>
       <div class="dz-text">点击或拖拽音频文件到此处</div>
       <div class="dz-hint">支持 WAV · MP3 · FLAC · M4A</div>
       <div class="file-name" id="asr-filename"></div>
@@ -1055,7 +1055,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════ Pronunciation ═══════════ -->
 <div id="tab-pron" class="tab-content">
   <div class="page-header">
-    <h1><i class="fas fa-spell-check text-accent"></i> 发音评价</h1>
+    <h1><i class="fas fa-microphone text-accent"></i> 发音评价</h1>
     <p class="desc">上传学生录音与参考文本，基于音素对齐技术评估发音准确度</p>
   </div>
 
@@ -1094,7 +1094,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   <div class="card">
     <div class="card-header"><h3><i class="fas fa-upload"></i>上传图片</h3></div>
     <div class="drop-zone" id="ocr-dropzone" onclick="document.getElementById('ocr-file').click()">
-      <i class="fas fa-cloud-upload-alt"></i>
+      <i class="fas fa-cloud-arrow-up"></i>
       <div class="dz-text">点击或拖拽图片文件到此处</div>
       <div class="dz-hint">支持 PNG · JPG · BMP · WEBP</div>
       <div class="file-name" id="ocr-filename"></div>
@@ -1191,7 +1191,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════ Clone ═══════════ -->
 <div id="tab-clone" class="tab-content">
   <div class="page-header">
-    <h1><i class="fas fa-microphone-lines text-accent"></i> 音色克隆</h1>
+    <h1><i class="fas fa-fingerprint text-accent"></i> 音色克隆</h1>
     <p class="desc">上传 5–6 秒清晰录音，生成可复用的克隆音色</p>
   </div>
 
@@ -1205,7 +1205,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       <div class="card-header"><h3><i class="fas fa-upload"></i>参考音频</h3></div>
       <div style="padding:18px;">
         <div class="drop-zone" id="clone-dropzone" onclick="document.getElementById('clone-file').click()">
-          <i class="fas fa-cloud-upload-alt"></i>
+          <i class="fas fa-cloud-arrow-up"></i>
           <div class="dz-text">点击或拖拽音频到这里</div>
           <div class="hint">支持 wav / mp3 / flac / m4a · 建议 5–6 秒、单人、一两句完整话</div>
         </div>
@@ -1273,7 +1273,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <!-- ═══════════ Voices ═══════════ -->
 <div id="tab-voices" class="tab-content">
   <div class="page-header">
-    <h1><i class="fas fa-list-ul text-accent"></i> 音色管理</h1>
+    <h1><i class="fas fa-sliders text-accent"></i> 音色管理</h1>
     <p class="desc">内置音色与克隆音色；克隆音色可试听、试合成、修正文本或删除</p>
   </div>
   <div class="card">
@@ -1448,7 +1448,7 @@ function showResult(containerId, html) {
 function onFileSelected(input, displayId) {
   var display = document.getElementById(displayId);
   if (input.files && input.files[0]) {
-    display.textContent = '📎 ' + input.files[0].name;
+    display.textContent = input.files[0].name;
     display.style.display = 'block';
   }
 }
@@ -1517,13 +1517,13 @@ function loadOverview() {
         '<div class="stat-card ' + (h.status === 'healthy' ? 'ok' : 'err') + '">' +
           '<div class="stat-icon"><i class="fas fa-heartbeat"></i></div>' +
           '<div class="stat-label">系统状态</div>' +
-          '<div class="stat-value" style="font-size:20px;">' + (h.status === 'healthy' ? '🟢 健康' : '🔴 异常') + '</div>' +
+          '<div class="stat-value" style="font-size:20px;">' + (h.status === 'healthy' ? '<i class="fas fa-circle" style="color:var(--green);font-size:11px;vertical-align:middle;"></i> 健康' : '<i class="fas fa-circle" style="color:var(--red);font-size:11px;vertical-align:middle;"></i> 异常') + '</div>' +
           '<div class="stat-sub">所有服务正常运行</div>' +
         '</div>' +
         '<div class="stat-card ' + (gpuOk ? 'ok' : 'warn') + '">' +
           '<div class="stat-icon"><i class="fas fa-microchip"></i></div>' +
           '<div class="stat-label">GPU 状态</div>' +
-          '<div class="stat-value">' + (gpuOk ? '✓ 可用' : '✗ 不可用') + '</div>' +
+          '<div class="stat-value">' + (gpuOk ? '<i class="fas fa-circle-check" style="color:var(--green);font-size:14px;"></i> 可用' : '<i class="fas fa-circle-xmark" style="color:var(--red);font-size:14px;"></i> 不可用') + '</div>' +
           '<div class="stat-sub">' + (gpuOk ? 'CUDA 加速已启用' : '使用 CPU 推理') + '</div>' +
         '</div>' +
         '<div class="stat-card ok">' +
@@ -1535,7 +1535,7 @@ function loadOverview() {
         '<div class="stat-card ' + (h.model_loaded ? 'ok' : 'err') + '">' +
           '<div class="stat-icon"><i class="fas fa-boxes-stacked"></i></div>' +
           '<div class="stat-label">TTS 模型</div>' +
-          '<div class="stat-value">' + (h.model_loaded ? '✓ 已加载' : '✗ 未加载') + '</div>' +
+          '<div class="stat-value">' + (h.model_loaded ? '<i class="fas fa-circle-check" style="color:var(--green);font-size:14px;"></i> 已加载' : '<i class="fas fa-circle-xmark" style="color:var(--red);font-size:14px;"></i> 未加载') + '</div>' +
           '<div class="stat-sub">' + (h.model_loaded ? 'Qwen-TTS 就绪' : '模型加载失败') + '</div>' +
         '</div>';
 
@@ -1611,7 +1611,7 @@ function ttsGenerate() {
     showTiming('tts-time', ms);
     toast('语音合成成功', 'success');
   }).catch(function(e) {
-    showResult('tts-result', '<div class="result-box" style="color:var(--red);">❌ ' + e.message + '</div>');
+    showResult('tts-result', '<div class="result-box" style="color:var(--red);"><i class="fas fa-circle-exclamation"></i> ' + e.message + '</div>');
     toast('合成失败: ' + e.message, 'error');
   }).finally(function() {
     btn.disabled = false;
@@ -1657,7 +1657,7 @@ function asrTranscribe() {
     showTiming('asr-time', ms);
     toast('转录完成 — 语言: ' + (result.language || '?'), 'success');
   }).catch(function(e) {
-    showResult('asr-result', '<div class="result-box" style="color:var(--red);">❌ ' + e.message + '</div>');
+    showResult('asr-result', '<div class="result-box" style="color:var(--red);"><i class="fas fa-circle-exclamation"></i> ' + e.message + '</div>');
     toast('转录失败: ' + e.message, 'error');
   }).finally(function() {
     btn.disabled = false;
@@ -1717,7 +1717,7 @@ function pronScore() {
     var scoreText = typeof overallScore === 'number' ? overallScore.toFixed(0) : '?';
     toast('发音评分完成 — 综合得分: ' + scoreText, 'success');
   }).catch(function(e) {
-    showResult('pron-result', '<div class="result-box" style="color:var(--red);">❌ ' + e.message + '</div>');
+    showResult('pron-result', '<div class="result-box" style="color:var(--red);"><i class="fas fa-circle-exclamation"></i> ' + e.message + '</div>');
     toast('评分失败: ' + e.message, 'error');
   }).finally(function() {
     btn.disabled = false;
@@ -1764,7 +1764,7 @@ function ocrScan() {
     showTiming('ocr-time', ms);
     toast('OCR 完成 — 置信度 ' + conf + '%，识别 ' + lines + ' 行', 'success');
   }).catch(function(e) {
-    document.getElementById('ocr-result').innerHTML = '<span style="color:var(--red);">❌ ' + e.message + '</span>';
+    document.getElementById('ocr-result').innerHTML = '<span style="color:var(--red);"><i class="fas fa-circle-exclamation"></i> ' + e.message + '</span>';
     toast('OCR 失败: ' + e.message, 'error');
   }).finally(function() {
     btn.disabled = false;
@@ -1920,7 +1920,7 @@ function loadDictWords() {
     html += '</tbody></table></div>';
     document.getElementById('dict-list').innerHTML = html;
   }).catch(function(e) {
-    document.getElementById('dict-list').innerHTML = '<div class="result-box" style="color:var(--red)">❌ ' + e.message + '</div>';
+    document.getElementById('dict-list').innerHTML = '<div class="result-box" style="color:var(--red)"><i class="fas fa-circle-exclamation"></i> ' + e.message + '</div>';
   });
 }
 

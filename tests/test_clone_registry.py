@@ -96,14 +96,26 @@ class TestVoiceRegistry(unittest.TestCase):
 
 
 class TestCloneDisabled(unittest.TestCase):
-    """enabled=false 时：/clone 必须 501，/voices 不得出现克隆音色。"""
+    """enabled=false 时：/clone 必须 501，/voices 不得出现克隆音色。
+
+    用不存在的配置路径隔离真实 config/tts.yaml——避免开发机把 clone 打开后
+    让这些断言失效。
+    """
 
     def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        cfg = CloneConfig(config_path=base / "missing.yaml")
         app = FastAPI()
         app.include_router(tts_router)
-        app.state.clone_manager = CloneManager(CloneConfig())
+        mgr = CloneManager(cfg)
+        mgr.registry = VoiceRegistry(base / "voices")
+        app.state.clone_manager = mgr
         app.state.tts_config = None
         self.client = TestClient(app)
+
+    def tearDown(self):
+        self.tmp.cleanup()
 
     def test_clone_returns_501(self):
         r = self.client.post(
