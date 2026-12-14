@@ -4,6 +4,10 @@
     /tts/clone（含 ICL 自动转写）→ /tts/synthesize-stream（代理到 sidecar）
 
 启动：python bench/clone_test_app.py  （监听 8011）
+
+⚠️ 运行前先停掉主服务（8000）：本 app 会把 CLONECONF_ENABLED 置 true 并可能拉起克隆 sidecar，
+   与主服务的 CustomVoice 同时驻留会抢 8GB 显存。主服务里的互斥保护（allow_with_main_tts）
+   只对主服务生效，覆盖不到这个独立进程。
 """
 import os
 
