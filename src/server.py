@@ -136,12 +136,20 @@ async def startup_event():
 
     # 音色克隆：默认关闭。这里只创建管理器，不加载 Base 模型、不启动 sidecar。
     app.state.clone_config = CloneConfig()
-    app.state.clone_manager = CloneManager(app.state.clone_config)
+    app.state.clone_manager = CloneManager(
+        app.state.clone_config,
+        # 显存互斥保护：主 TTS 常驻时默认拒绝拉起克隆 sidecar（tts.clone.allow_with_main_tts）
+        main_tts_loaded=lambda: getattr(app.state, "model", None) is not None)
     if app.state.clone_config.enabled:
         _server_logger.info(
             f"音色克隆已启用: mode={app.state.clone_config.mode} "
             f"sidecar_port={app.state.clone_config.sidecar_port} "
             f"(Base 模型按需加载)")
+        if services.enabled("tts") and not app.state.clone_config.allow_with_main_tts:
+            _server_logger.warning(
+                "主 TTS 与音色克隆同时启用，但 allow_with_main_tts=false："
+                "克隆 sidecar 将被拒绝启动（避免 8GB 显存被两个模型同时占满）。"
+                "确实需要同跑，请设 tts.clone.allow_with_main_tts: true 并自行确认显存余量。")
     else:
         _server_logger.info("音色克隆未启用（tts.clone.enabled=false），/tts/clone 将返回 501")
     # 事件循环卡顿监测（见 _event_loop_lag_monitor 说明）

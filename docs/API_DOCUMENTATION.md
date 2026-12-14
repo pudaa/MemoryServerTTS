@@ -629,6 +629,10 @@ python -m src.dictation.pregenerate --file words.csv --best-of 5
 
 > **默认 `tts.clone.enabled=false`**：`POST /clone` 返回 **501**，`GET /voices` 不含克隆音色，不加载 Base 模型、不创建 `voices/` 目录，主 TTS 路径完全不受影响。
 >
+> **显存互斥**：即使 `enabled=true`，只要主 TTS（CustomVoice）已加载且
+> `tts.clone.allow_with_main_tts=false`（默认），sidecar 也会被拒绝启动（返回 503 + 可读原因），
+> 避免 8GB 显存被两个 0.6B 模型同时占满。
+>
 > 启用后由**独立 sidecar 进程**提供推理（主服务不持有 Base 模型）。首次克隆请求会拉起 sidecar，冷启动约 20–60s（加载 Base + CUDA Graph），之后热态首片约 0.5–0.9s。设计与实测见 [VOICE_CLONE_DESIGN.md](VOICE_CLONE_DESIGN.md)。
 
 #### 启用
@@ -1233,10 +1237,15 @@ Content-Type: multipart/form-data
     "lines": ["Hello world", "This is a test"],
     "confidences": [0.985, 0.972],
     "avg_confidence": 0.9785,
-    "model_tier": "small",
-    "processing_time_ms": 452
+    "model_tier": "medium",
+    "processing_time_ms": 483
 }
 ```
+
+> 默认档位为 **PP-OCRv6 medium**（2026-12-14 起，原 small）：项目两个场景都是手写，
+> 官方内部基准手写 EN 小档 61.1% → 中档 67.8%。本机实测（RTX 4060 Laptop 8G、合成印刷页、
+> 预热后 3 次均值）small 334ms / medium 483ms，约 +44% 延迟；手写样张需另测，
+> 用 `bench/ocr_tier_bench.py`。
 
 ### 8.2 文档文字扫描
 

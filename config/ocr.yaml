@@ -23,7 +23,11 @@ ocr:
 
   # ── PP-OCR 版本与模型档位 ──
   ocr_version: PP-OCRv6        # PP-OCR 大版本
-  model_tier: small           # tiny | small | medium
+  # 2026-12-14：small → medium。官方 PP-OCRv6 内部基准里「手写 EN」小档 61.1%、
+  # 中档 67.8%（+6.7pp），印刷英文几乎不变（93.3%→94.1%）；代价约 +16% 延迟
+  # （A100 端到端 0.25s→0.29s/页）。本项目作文与听写都是手写场景，故默认中档。
+  # 回退：改回 small 即可；首次用 medium 需联网下载该档模型。
+  model_tier: medium          # tiny | small | medium
   # 也可单独指定检测/识别模型名 (覆盖 model_tier):
   # text_detection_model_name: PP-OCRv6_small_det
   # text_recognition_model_name: PP-OCRv6_small_rec

@@ -81,6 +81,8 @@ python -m src.dictation.pregenerate --file words.txt --best-of 5
 
 - 关闭的服务**不加载模型**，接口返回 503（"暂时未启用"）；
 - `services.tts: false` 只影响 CustomVoice 主合成，**克隆音色仍可用**；
+- **显存互斥**：主 TTS 已加载时，克隆 sidecar 默认拒绝启动（`tts.clone.allow_with_main_tts: false`），
+  避免 8GB 显存被 CustomVoice(0.6B) 与 Base(0.6B) 两个模型同时占满；确需同跑要显式置 true；
 - 生产环境不要关闭这些核心服务，只在测试克隆/演示时临时使用。
 
 ## 模型配置
@@ -90,7 +92,7 @@ python -m src.dictation.pregenerate --file words.txt --best-of 5
 | TTS（对话朗读，默认） | Qwen3-TTS 0.6B CustomVoice + CUDA Graph（`faster` 后端） | ~2.3GB | `config/tts.yaml` 的 `backend` / `model_path` |
 | TTS（需 instruct） | Qwen3-TTS 1.7B CustomVoice | ~3.4GB | `QWEN_TTS_MODEL_PATH=./models/qwen-1.7b` 或改 yaml |
 | ASR | Faster-Whisper base | ~1GB | `WHISPER_MODEL_SIZE` 环境变量 |
-| OCR | PP-OCRv6 Small | ~0.5GB | `config/ocr.yaml` 或 `OCRCONF_MODEL_TIER` |
+| OCR | PP-OCRv6 Medium（手写场景默认） | ~0.5GB | `config/ocr.yaml` 或 `OCRCONF_MODEL_TIER` |
 | 发音 | G2P + ASR | 复用 ASR | — |
 
 > 0.6B 不支持 `instruct`（会被静默丢弃），带指令的场景必须切 1.7B。详见 `docs/CONSTRAINTS.md` M1/M2。

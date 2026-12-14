@@ -160,6 +160,14 @@
 - **怎么做**：TTS 开关判断放在克隆分支**之后**；`/voices`、`/clone` 不依赖 CustomVoice，不受影响。
 - **依赖提醒**：`pronunciation` 的音素评价依赖 `asr`（关闭 ASR 时返回 503）；`dictation` 未命中缓存时依赖 `tts`（缓存命中仍可服务）。
 
+### S4. 主 TTS 与音色克隆不得默认同时驻留
+
+- **内容**：8GB 显存上 CustomVoice(0.6B) 与 Base(0.6B) 同时驻留会逼近上限。`tts.clone.enabled=true` 时，
+  若主 TTS 已加载且 `tts.clone.allow_with_main_tts=false`（默认），克隆 sidecar **必须拒绝启动**并给出可读原因。
+- **怎么做**：`CloneManager` 启动前检查 `tts.clone.min_free_vram_mb`（显存闸）与
+  `allow_with_main_tts`（互斥闸，由 `server.py` 注入 `main_tts_loaded` 回调）。启动日志在两者同时开启时打 WARNING。
+- **不要**：不要为了省事把 `allow_with_main_tts` 默认改成 true；确需同跑时由使用者显式开启并自担 OOM 风险。
+
 ## T 测试约束
 
 ### T1. 校验/判定逻辑变更必须更新并跑通测试

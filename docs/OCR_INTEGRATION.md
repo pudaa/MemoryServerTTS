@@ -10,9 +10,9 @@ MemoryServerTTS 已集成基于 **PaddleOCR (PP-OCRv6)** 的 OCR 文字识别功
 |------|------|
 | PaddleOCR 3.7.0 | ✅ 已安装 |
 | onnxruntime-gpu 1.21.0 | ✅ CUDA 12.x GPU 加速 |
-| 默认模型档位 | ✅ **Small** (PP-OCRv6_small) |
-| 推理速度 | ✅ ~450ms/张 (GPU) |
-| 准确率 | ✅ 96.9% (英文) |
+| 默认模型档位 | ✅ **Medium** (PP-OCRv6_medium，2026-12-14 起) |
+| 推理速度 | ✅ 本机实测 ~480ms/张 (GPU，合成印刷页，见下) |
+| 准确率 | ✅ 印刷英文 ~96.9%（项目文档口径）；手写另计，官方内部基准 medium 手写 EN 67.8% |
 | 预处理 | ✅ orientation + unwarping (essay 预设) |
 
 ## 模型档位
@@ -20,8 +20,15 @@ MemoryServerTTS 已集成基于 **PaddleOCR (PP-OCRv6)** 的 OCR 文字识别功
 | 档位 | 检测模型 | 识别模型 | 速度 | 精度 | 场景 |
 |------|----------|----------|------|------|------|
 | tiny | PP-OCRv6_tiny_det | PP-OCRv6_tiny_rec | 最快 | 较低 | 移动端/实时 |
-| **small** ← 默认 | PP-OCRv6_small_det | PP-OCRv6_small_rec | 快 | 高 | **英语学习推荐** |
-| medium | PP-OCRv6_medium_det | PP-OCRv6_medium_rec | 中 | 最高 | 服务端批量 |
+| small | PP-OCRv6_small_det | PP-OCRv6_small_rec | 快 | 高 | 旧默认档（已升级） |
+| **medium** ← 默认 | PP-OCRv6_medium_det | PP-OCRv6_medium_rec | 中 | 最高 | **当前默认（作文/听写均为手写，官方手写 EN 小档 61.1%→中档 67.8%）** |
+
+> **档位选择依据（2026-12-14）**：本项目两个 OCR 场景（作文整页、听写单词）都是手写，
+> 官方 PP-OCRv6 内部基准显示中档在手写 EN 上比小档高 6.7pp，印刷英文几乎不变（93.3%→94.1%）。
+> 本机实测（RTX 4060 Laptop 8G，合成印刷页、预热后 3 次均值）：
+> small 334ms / 置信度 0.986，medium 483ms / 置信度 0.9997（约 +44% 延迟，比官方 A100 的 +16% 高，
+> 小图上固定开销占比更大）。**手写样张的延迟与精度需另测**，脚本：`bench/ocr_tier_bench.py`。
+> medium 模型在本机 `.paddlex/official_models/` 已缓存；换机首次启动会联网下载。
 
 切换方式：
 ```python

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Callable
 
 import httpx
 
@@ -25,12 +26,15 @@ class CloneUnavailable(RuntimeError):
 
 
 class CloneManager:
-    def __init__(self, cfg: CloneConfig | None = None):
+    def __init__(self, cfg: CloneConfig | None = None,
+                 main_tts_loaded: Callable[[], bool] | None = None):
         self.cfg = cfg or CloneConfig()
         self.registry = VoiceRegistry(_PROJECT_ROOT / self.cfg.voices_dir)
         self._proc: subprocess.Popen | None = None
         self._start_lock = asyncio.Lock()
         self._base = f"http://127.0.0.1:{self.cfg.sidecar_port}"
+        # 主 TTS 是否已加载（用于显存互斥保护）；None 表示调用方未提供，跳过保护
+        self._main_tts_loaded = main_tts_loaded
 
     # ── 能力判断 ──
 
@@ -60,6 +64,7 @@ class CloneManager:
         async with self._start_lock:
             if await self._healthy():
                 return
+            self._check_main_tts_conflict()
             self._check_vram()
             self._spawn()
             await self._wait_ready()
@@ -71,6 +76,17 @@ class CloneManager:
                 return r.status_code == 200 and bool(r.json().get("ready"))
         except Exception:  # noqa: BLE001
             return False
+
+    def _check_main_tts_conflict(self) -> None:
+        """主 TTS 常驻时默认拒绝拉起 sidecar，避免 8GB 显存被两个模型同时占满。"""
+        if self.cfg.allow_with_main_tts or self._main_tts_loaded is None:
+            return
+        if not self._main_tts_loaded():
+            return
+        raise CloneUnavailable(
+            "主 TTS（CustomVoice）已加载，默认不再拉起克隆 sidecar（显存互斥保护）。"
+            "先停掉主 TTS 服务，或设 tts.clone.allow_with_main_tts: true 并自行确认显存余量"
+        )
 
     def _check_vram(self) -> None:
         """拉起前检查空闲显存，不足则明确拒绝而不是硬上 OOM。"""

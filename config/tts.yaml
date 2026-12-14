@@ -136,6 +136,10 @@ tts:
     max_ref_seconds: 15
     warmup_on_start: true           # 启动后预热克隆路径（首次 prompt 构建有一次性开销）
     min_free_vram_mb: 3200          # 拉起 sidecar 前要求的最小空闲显存
+    # 主 TTS（CustomVoice）已加载时，是否允许再拉起克隆 sidecar。
+    # 默认 false：8GB 显存上 CustomVoice(0.6B ~3.1GB) + Base(0.6B ~2.3GB) + ASR/OCR(~0.7GB)
+    # 会逼近上限，两个模型同时驻留极易 OOM；需要同跑时显式置 true 并自行确认余量。
+    allow_with_main_tts: false
     sidecar:
       port: 8010
       idle_unload_seconds: 600      # 空闲多久退出并归还显存

@@ -78,6 +78,15 @@ class CloneConfig(BaseConfig):
         return self._as_bool("warmup_on_start", True)
 
     @property
+    def allow_with_main_tts(self) -> bool:
+        """主 TTS（CustomVoice）已加载时，是否允许再拉起克隆 sidecar。
+
+        默认 False：8GB 显存上 CustomVoice(0.6B) + Base(0.6B) + ASR/OCR 会逼近上限，
+        两个模型同时驻留极易 OOM。确实要同跑时显式置 true。
+        """
+        return self._as_bool("allow_with_main_tts", False)
+
+    @property
     def min_free_vram_mb(self) -> int:
         return self._as_int("min_free_vram_mb", 3200)
 
@@ -119,4 +128,5 @@ class CloneConfig(BaseConfig):
             "sidecar_port": self.sidecar_port,
             "idle_unload_seconds": self.idle_unload_seconds,
             "ref_target_seconds": self.ref_target_seconds,
+            "allow_with_main_tts": self.allow_with_main_tts,
         }

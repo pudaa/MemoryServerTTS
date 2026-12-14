@@ -149,6 +149,7 @@ clone:
 | 主服务代理分支 | ✅ `/synthesize-stream` 命中克隆音色时转发；`/synthesize` 返回 400 |
 | 管理页两个 tab | ✅ 音色克隆（上传/模式/文本）+ 音色管理（试听参考、试合成、改文本、删除） |
 | prompt 持久化 | ⬜ 第一版仅进程内缓存，重启后按需重建（约 40ms/音色） |
+| 与主 TTS 共存保护 | ✅ `tts.clone.allow_with_main_tts=false`（默认）：主 TTS 已加载时拒绝拉起 sidecar |
 
 端到端实测（轻量 app 只挂 TTS 路由 + ASR，避免与 sidecar 抢显存）：
 
@@ -159,6 +160,20 @@ clone:
 | 热态长文本（约 120 字） | 0.92s | 19.2s | 28.2s | **0.679** |
 
 短句 RTF >1 是每片固定开销占比高所致（首片 0.8s 已开始播放，3 秒音频多等约 1.5s）；长文本 RTF 0.68，实时播放无压力。若后续要压短句 RTF，可对短文本单独用 `chunk_steps=8`。
+
+## 2.6 与主 TTS 共存（显存互斥）
+
+8GB 显存上同时驻留 CustomVoice(0.6B，含 CUDA Graph 约 3.1–3.5GB) 与 Base(0.6B 约 2.3GB)，
+再加 ASR/OCR，总量逼近上限，极易 OOM。因此 sidecar 启动前有两道闸：
+
+1. **显存闸**（原有）：空闲显存 < `tts.clone.min_free_vram_mb`（默认 3200MB）直接拒绝；
+2. **互斥闸**（2026-12-14 新增）：若主 TTS 模型已加载且 `tts.clone.allow_with_main_tts=false`（默认），
+   拒绝拉起 sidecar，返回可读错误（提示「先停主 TTS，或显式开启 allow_with_main_tts」）。
+
+- 配置项：`config/tts.yaml → tts.clone.allow_with_main_tts`（环境变量 `CLONECONF_ALLOW_WITH_MAIN_TTS`）；
+- 服务启动时若「tts 服务开启 + clone 开启 + allow=false」，会打印一条 WARNING 说明该组合下克隆不可用；
+- 单测：`tests/test_clone_guard.py`（三个分支：主 TTS 已加载拒绝 / 未加载放行 / allow=true 放行）；
+- 只有「关掉主 TTS」或「显式开启 allow 且自行确认显存」两条路，避免默认配置下悄悄吃满显存。
 
 ## 3. 数据布局
 
